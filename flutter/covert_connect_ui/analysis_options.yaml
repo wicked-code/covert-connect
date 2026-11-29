@@ -29,3 +29,11 @@ linter:
 # https://dart.dev/guides/language/analysis-options
 formatter:
   page_width: 120
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - ios/**
+    - windows/**
+    - macos/**
+    - linux/**
