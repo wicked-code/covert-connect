@@ -56,42 +56,45 @@ class _OptionsPageState extends State<OptionsPage> {
     final grayedColor = textTheme.bodySmall?.color?.withValues(alpha: 0.5);
     final grayedTextStyle = textTheme.bodySmall?.copyWith(color: grayedColor);
     return Scaffold(
-      body: Padding(
-        padding: EdgeInsetsGeometry.symmetric(horizontal: 12, vertical: 12),
-        child: Column(
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(child: Text("Show Total Transfer", style: TextStyle(height: 1.0))),
-                    OptionSwitch(
-                      value: di<OptionService>().showTotalTransfer,
-                      onToggle: (value) => _setShowTotalTransfer(value),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 6),
-                Text(
-                  "Show the total transfer amount. Show current transfer speed if not enabled.",
-                  style: grayedTextStyle,
-                ),
-              ],
-            ),
-            Expanded(child: Container()),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text("Covert-Connect $_version build $_build", style: grayedTextStyle),
-                AppIconButton(
-                  asset: "assets/icons/log.svg",
-                  assetColor: grayedColor,
-                  onPressed: () => context.cupertinoGoTo(LogPage()),
-                ),
-              ],
-            ),
-          ],
+      body: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: EdgeInsetsGeometry.symmetric(horizontal: 12, vertical: 12),
+          child: Column(
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: Text("Show Total Transfer", style: TextStyle(height: 1.0))),
+                      OptionSwitch(
+                        value: di<OptionService>().showTotalTransfer,
+                        onToggle: (value) => _setShowTotalTransfer(value),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: 6),
+                  Text(
+                    "Show the total transfer amount. Show current transfer speed if not enabled.",
+                    style: grayedTextStyle,
+                  ),
+                ],
+              ),
+              Expanded(child: Container()),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text("Covert-Connect $_version build $_build", style: grayedTextStyle),
+                  AppIconButton(
+                    asset: "assets/icons/log.svg",
+                    assetColor: grayedColor,
+                    onPressed: () => context.cupertinoGoTo(LogPage()),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

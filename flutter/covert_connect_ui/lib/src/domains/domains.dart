@@ -172,53 +172,56 @@ class _DomainsPageState extends State<DomainsPage> {
   @override
   Widget build(BuildContext context) {
     final inputIsNotEmpty = _inputValue.isNotEmpty;
-    return Padding(
-      padding: EdgeInsets.all(8),
-      child: Column(
-        spacing: 8,
-        children: [
-          Row(
-            spacing: 2,
-            children: [
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 4),
-                  child: Input(
-                    hint: "Enter domain...",
-                    keyboardType: TextInputType.url,
-                    controller: _inputController,
-                    onChanged: _inputChanged,
-                    error: inputIsNotEmpty && _urlShowError,
-                    icon: _inputValue.isNotEmpty
-                        ? SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: AppIconButton(
-                              asset: "assets/icons/delete.svg",
-                              assetColor: Colors.redAccent,
-                              onPressed: () => setState(() {
-                                _inputController.clear();
-                                _filterDomains("");
-                              }),
-                            ),
-                          )
-                        : null,
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: EdgeInsets.all(8),
+        child: Column(
+          spacing: 8,
+          children: [
+            Row(
+              spacing: 2,
+              children: [
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 4),
+                    child: Input(
+                      hint: "Enter domain...",
+                      keyboardType: TextInputType.url,
+                      controller: _inputController,
+                      onChanged: _inputChanged,
+                      error: inputIsNotEmpty && _urlShowError,
+                      icon: _inputValue.isNotEmpty
+                          ? SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: AppIconButton(
+                                asset: "assets/icons/delete.svg",
+                                assetColor: Colors.redAccent,
+                                onPressed: () => setState(() {
+                                  _inputController.clear();
+                                  _filterDomains("");
+                                }),
+                              ),
+                            )
+                          : null,
+                    ),
                   ),
                 ),
-              ),
-              AppIconButton(asset: "assets/icons/plus.svg", onPressed: inputIsNotEmpty ? _addDomain : null),
-            ],
-          ),
-          Flexible(
-            child: RouteList(
-              routeName: "Domain",
-              routes: _filtered,
-              onDeleteRoute: _deleteDomain,
-              onEditRoute: _editDomain,
-              decodeValue: (value) => value.decodePunycode(),
+                AppIconButton(asset: "assets/icons/plus.svg", onPressed: inputIsNotEmpty ? _addDomain : null),
+              ],
             ),
-          ),
-        ],
+            Flexible(
+              child: RouteList(
+                routeName: "Domain",
+                routes: _filtered,
+                onDeleteRoute: _deleteDomain,
+                onEditRoute: _editDomain,
+                decodeValue: (value) => value.decodePunycode(),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

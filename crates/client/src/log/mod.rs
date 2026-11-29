@@ -1,9 +1,12 @@
 mod rev_lines_ex;
+#[cfg(target_os = "android")]
+mod logcat;
 
 use anyhow::{Result, anyhow, bail};
 use futures_util::{StreamExt, pin_mut};
 use serde::{Deserialize, Serialize};
 use std::env::temp_dir;
+use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::{
     fs::{File, create_dir_all, rename},
@@ -25,6 +28,21 @@ const LOG_FILE_NAME_EXT: &str = ".log";
 const PREV_FILE_NAME_EXT: &str = ".log.old";
 
 static LOG_FILE: OnceLock<String> = OnceLock::new();
+static LOG_DIR: OnceLock<PathBuf> = OnceLock::new();
+
+/// Overrides the log directory (default: system temp dir), e.g. on Android where temp dir isn't writable.
+/// Must be called before `init_trace_log`.
+pub fn set_log_dir(dir: PathBuf) -> Result<()> {
+    let current = LOG_DIR.get_or_init(|| dir.clone());
+    if current != &dir {
+        bail!("Log dir already set to {}", current.display());
+    }
+    Ok(())
+}
+
+fn log_dir() -> PathBuf {
+    LOG_DIR.get().cloned().unwrap_or_else(temp_dir)
+}
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct LogLine {
@@ -42,7 +60,7 @@ impl From<RevLine> for LogLine {
 }
 
 pub async fn get_trace_log(start: Option<u64>, end: Option<u64>, limit: usize) -> Result<Vec<LogLine>> {
-    let path = temp_dir().join(LOG_FILE.get().ok_or_else(|| anyhow!("Log file not initialized"))?);
+    let path = log_dir().join(LOG_FILE.get().ok_or_else(|| anyhow!("Log file not initialized"))?);
 
     let file = tokio::fs::File::open(path).await?;
     let rev_lines = RevLines::new_stream(BufReader::new(file), start).await?;
@@ -78,7 +96,7 @@ pub fn init_trace_log(name: &str) -> Result<()> {
         LOG_FILE.set(log_file.clone()).map_err(anyhow::Error::msg)?;
     }
 
-    let app_dir = temp_dir();
+    let app_dir = log_dir();
     let path = app_dir.join(log_file);
 
     if path.exists() {
@@ -88,6 +106,12 @@ pub fn init_trace_log(name: &str) -> Result<()> {
         create_dir_all(&app_dir)?;
     }
 
+    #[cfg(target_os = "android")]
+    let stdout_log = tracing_subscriber::fmt::layer()
+        .with_ansi(false)
+        .without_time()
+        .with_writer(logcat::MakeLogcatWriter);
+    #[cfg(not(target_os = "android"))]
     let stdout_log = tracing_subscriber::fmt::layer().compact();
 
     let file = File::create(path)?;

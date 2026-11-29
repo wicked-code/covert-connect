@@ -145,54 +145,57 @@ class _AppsPageState extends State<AppsPage> {
   @override
   Widget build(BuildContext context) {
     final inputIsNotEmpty = _inputValue.isNotEmpty;
-    return Padding(
-      padding: EdgeInsets.all(8),
-      child: Column(
-        spacing: 8,
-        children: [
-          Row(
-            spacing: 2,
-            children: [
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 4),
-                  child: Input(
-                    hint: "Enter app name...",
-                    keyboardType: TextInputType.url,
-                    controller: _inputController,
-                    onChanged: _inputChanged,
-                    icon: _inputValue.isNotEmpty
-                        ? SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: AppIconButton(
-                              asset: "assets/icons/delete.svg",
-                              assetColor: Colors.redAccent,
-                              onPressed: () => setState(() {
-                                _inputController.clear();
-                                _filterApps("");
-                              }),
-                            ),
-                          )
-                        : null,
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: EdgeInsets.all(8),
+        child: Column(
+          spacing: 8,
+          children: [
+            Row(
+              spacing: 2,
+              children: [
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 4),
+                    child: Input(
+                      hint: "Enter app name...",
+                      keyboardType: TextInputType.url,
+                      controller: _inputController,
+                      onChanged: _inputChanged,
+                      icon: _inputValue.isNotEmpty
+                          ? SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: AppIconButton(
+                                asset: "assets/icons/delete.svg",
+                                assetColor: Colors.redAccent,
+                                onPressed: () => setState(() {
+                                  _inputController.clear();
+                                  _filterApps("");
+                                }),
+                              ),
+                            )
+                          : null,
+                    ),
                   ),
                 ),
-              ),
-              SizedBox(width: 2),
-              AppIconButton(asset: "assets/icons/plus.svg", onPressed: inputIsNotEmpty ? _addApp : null),
-              AppIconButton(asset: "assets/icons/open-file.svg", onPressed: _selectExecutable),
-              AppIconButton(asset: "assets/icons/bullet-list.svg", onPressed: _selectProcess),
-            ],
-          ),
-          Flexible(
-            child: RouteList(
-              routeName: "Application",
-              routes: _filtered,
-              onDeleteRoute: _deleteApp,
-              onEditRoute: _editApp,
+                SizedBox(width: 2),
+                AppIconButton(asset: "assets/icons/plus.svg", onPressed: inputIsNotEmpty ? _addApp : null),
+                AppIconButton(asset: "assets/icons/open-file.svg", onPressed: _selectExecutable),
+                AppIconButton(asset: "assets/icons/bullet-list.svg", onPressed: _selectProcess),
+              ],
             ),
-          ),
-        ],
+            Flexible(
+              child: RouteList(
+                routeName: "Application",
+                routes: _filtered,
+                onDeleteRoute: _deleteApp,
+                onEditRoute: _editApp,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

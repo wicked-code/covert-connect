@@ -121,43 +121,47 @@ class _StatusPageState extends State<StatusPage> with AutomaticKeepAliveClientMi
 
     final double graphHeight = min(200, max(100, height - 42 * _status!.servers.length - 200));
     return Scaffold(
-      body: Column(
-        children: [
-          StateToggle(onChanged: (state) => setState(() {
-            _state = state;
-          })),
-          Flexible(
-            child: ServerList(servers: _status!.servers, updateServers: _updateServers),
-          ),
-          SizedBox(height: 24),
-          SizedBox(
-            height: graphHeight,
-            child: Stack(
-              children: [
-                Opacity(
-                  opacity: !_status!.working ? 0.15 : 1.0,
-                  child: TrafficGraph(data: _speedHistory, height: graphHeight),
-                ),
-                if (!_status!.working)
-                  Positioned.fill(
-                    child: Center(
-                      child: Shimmer.fromColors(
-                        enabled: _state != ClientState.off,
-                        direction: ShimmerDirection.ltr,
-                        baseColor: theme.colorScheme.onSurface.withValues(alpha: dark ? 0.3 : 0.7),
-                        highlightColor: dark ? theme.colorScheme.onSurface : Colors.white,
-                        child: Text(
-                          "Idle",
-                          style: TextStyle(color: colorScheme.onSurface.withValues(alpha: 0.47), fontSize: 24),
+      body: SafeArea(
+        child: Column(
+          children: [
+            StateToggle(
+              onChanged: (state) => setState(() {
+                _state = state;
+              }),
+            ),
+            Flexible(
+              child: ServerList(servers: _status!.servers, updateServers: _updateServers),
+            ),
+            SizedBox(height: 24),
+            SizedBox(
+              height: graphHeight,
+              child: Stack(
+                children: [
+                  Opacity(
+                    opacity: !_status!.working ? 0.15 : 1.0,
+                    child: TrafficGraph(data: _speedHistory, height: graphHeight),
+                  ),
+                  if (!_status!.working)
+                    Positioned.fill(
+                      child: Center(
+                        child: Shimmer.fromColors(
+                          enabled: _state != ClientState.off,
+                          direction: ShimmerDirection.ltr,
+                          baseColor: theme.colorScheme.onSurface.withValues(alpha: dark ? 0.3 : 0.7),
+                          highlightColor: dark ? theme.colorScheme.onSurface : Colors.white,
+                          child: Text(
+                            "Idle",
+                            style: TextStyle(color: colorScheme.onSurface.withValues(alpha: 0.47), fontSize: 24),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
-          ),
-          SizedBox(height: 24),
-        ],
+            SizedBox(height: 24),
+          ],
+        ),
       ),
     );
   }

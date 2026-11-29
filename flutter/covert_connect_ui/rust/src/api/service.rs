@@ -62,17 +62,27 @@ impl ClientService {
     pub async fn start(&self) -> Result<()> {
         use crate::api::backend::LocalBackend;
         use client::client::Client;
-        use directories::ProjectDirs;
+
+        #[cfg(target_os = "android")]
+        let config_dir = {
+            // Android has no usable temp/home dirs for apps, use app private storage
+            let app_dir = sys_net::app_dir()?;
+            client::log::set_log_dir(app_dir.join("logs"))?;
+            app_dir
+        };
+
+        #[cfg(target_os = "ios")]
+        let config_dir = directories::ProjectDirs::from("com", "wicked-code", "covert-connect")
+            .ok_or_else(|| anyhow!("Failed to get config directory"))?
+            .config_dir()
+            .to_path_buf();
 
         if let Err(err) = init_trace_log("cc-client-ui") {
             println!("Failed to initialize trace log: {:?}", err);
             bail!("Failed to initialize trace log: {:?}", err);
         }
 
-        let dirs = ProjectDirs::from("com", "wicked-code", "covert-connect")
-            .ok_or_else(|| anyhow!("Failed to get config directory"))?;
-
-        let client_instance = Client::new(dirs.config_dir().to_path_buf().join("config.toml"));
+        let client_instance = Client::new(config_dir.join("config.toml"));
         client_instance.initialize().await?;
 
         self.client

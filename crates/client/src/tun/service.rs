@@ -1,11 +1,12 @@
-use anyhow::{Result, anyhow, bail};
+use anyhow::{Result, anyhow};
 use parking_lot::Mutex;
 #[cfg(target_os = "macos")]
 use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(target_os = "android")]
+use std::sync::atomic::{AtomicU16, AtomicU32, Ordering};
 use std::{
     net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
     sync::Arc,
-    time::Duration,
 };
 #[cfg(target_os = "macos")]
 use sys_net::{reset_network, teardown_dns};
@@ -15,10 +16,11 @@ use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     select,
     task::JoinSet,
-    time::sleep,
 };
 use tokio_util::sync::CancellationToken;
-use tun::{AbstractDevice, DeviceWriter};
+#[cfg(not(target_os = "android"))]
+use tun::AbstractDevice;
+use tun::{AsyncDevice, DeviceWriter};
 
 use crate::{
     egress::Egress,
@@ -43,8 +45,10 @@ use sys_net::flush_system_dns_cache;
 
 const MAX_PACKET_SIZE: usize = 0xFFFF; // max IP packet size
 
-const WAIT_IF_READY_TIMEOUT: Duration = Duration::from_secs(15);
-const WAIT_IF_READY_INTERVAL: Duration = Duration::from_millis(100);
+const TUN_MTU: u16 = 1500;
+#[cfg(target_os = "android")]
+const TUN_PREFIX_V4: u8 = 28;
+const DNS_PORT: u16 = 53;
 
 #[derive(PartialEq)]
 enum ProcessResult {
@@ -62,6 +66,11 @@ pub struct TunService {
     tun_loop_task: Arc<CancellableTask>,
     ipv6_serve_task: Arc<CancellableTask>,
     ipv4_serve_cancellation: Mutex<Option<CancellationToken>>,
+    // DNS redirect (0 = disabled), see `redirect_dns_v4`
+    #[cfg(target_os = "android")]
+    dns_redirect_ip: AtomicU32,
+    #[cfg(target_os = "android")]
+    dns_redirect_port: AtomicU16,
     #[cfg(target_os = "macos")]
     proxy_started: AtomicBool,
 }
@@ -78,6 +87,10 @@ impl TunService {
             tun_loop_task: Arc::new(CancellableTask::new("TunServiceTunLoopTask")),
             ipv6_serve_task: Arc::new(CancellableTask::new("TunServiceIpv6ServeTask")),
             ipv4_serve_cancellation: Mutex::new(None),
+            #[cfg(target_os = "android")]
+            dns_redirect_ip: AtomicU32::new(0),
+            #[cfg(target_os = "android")]
+            dns_redirect_port: AtomicU16::new(0),
             #[cfg(target_os = "macos")]
             proxy_started: AtomicBool::new(false),
         })
@@ -91,6 +104,11 @@ impl TunService {
     pub async fn stop(&self) {
         #[cfg(target_os = "macos")]
         self.proxy_started.store(false, Ordering::Relaxed);
+
+        // stop accepting before the TUN goes away, otherwise the accept loop fails and tries to rebind
+        if let Some(token) = self.ipv4_serve_cancellation.lock().take() {
+            token.cancel()
+        }
 
         // stop in parallel and wait for all to stop
         let mut set = JoinSet::new();
@@ -137,13 +155,18 @@ impl TunService {
 
         Self::cleanup_at_start().await;
 
+        #[cfg(target_os = "android")]
+        {
+            self.dns_redirect_ip.store(0, Ordering::Relaxed);
+            self.dns_redirect_port.store(0, Ordering::Relaxed);
+            if let Err(err) = sys_net::close_tun() {
+                tracing::error!("close VPN error: {:?}", err);
+            }
+        }
+
         // Flush system DNS cache after stop
         if let Err(err) = flush_system_dns_cache().await {
             tracing::error!("flush system DNS cache error: {:?}", err);
-        }
-
-        if let Some(token) = self.ipv4_serve_cancellation.lock().take() {
-            token.cancel()
         }
     }
 
@@ -180,7 +203,14 @@ impl TunService {
         });
 
         let listener = self.tcp_proxy_nat_v4.bind_proxy(IpAddr::V4(if_addr_v4)).await?;
-        self.dns_server.start(if_addr_v4).await?;
+        // apps can't bind privileged ports, so the DNS server listens on an ephemeral port and gets queries via `redirect_dns_v4`
+        #[cfg(target_os = "android")]
+        {
+            let dns_port = self.dns_server.start(if_addr_v4, 0).await?;
+            self.dns_redirect_port.store(dns_port, Ordering::Relaxed);
+        }
+        #[cfg(not(target_os = "android"))]
+        self.dns_server.start(if_addr_v4, DNS_PORT).await?;
 
         tokio::spawn(async {
             flush_system_dns_cache()
@@ -205,7 +235,6 @@ impl TunService {
     }
 
     async fn init_tun(self: &Arc<Self>) -> Result<(Ipv4Addr, Ipv6Addr, DeviceWriter)> {
-        let mut tun_name = "cc_tun".to_string();
         let address_v4 = find_if_address()?;
         let gateaway_v4 = Ipv4Addr::from(u32::from(address_v4) + 1);
 
@@ -214,75 +243,40 @@ impl TunService {
             .address(address_v4)
             .netmask((255, 255, 255, 240))
             .destination(gateaway_v4)
-            .mtu(1500)
+            .mtu(TUN_MTU)
             .up();
 
-        #[cfg(not(target_os = "macos"))]
-        config.tun_name(&tun_name);
-
-        #[cfg(target_os = "windows")]
-        {
-            use sys_net::fix_firewall;
-
-            // 32MB should be enough for most cases
-            config.ring_capacity(32 * 1024 * 1024);
-            config.platform_config(|config| {
-                config.dns_servers(&[IpAddr::V4(address_v4)]);
-            });
-            fix_firewall();
-        }
-
-        #[cfg(target_os = "linux")]
-        config.platform_config(|config| {
-            // requiring root privilege to acquire complete functions
-            config.ensure_root_privileges(true);
-        });
-
-        let dev = tun::create_as_async(&config)?;
-        tun_name = dev.tun_name().unwrap_or(tun_name.to_string());
-
-        // This method does't wait for tun to be fully up, but return address immediately
-        // but it returns all addresses include IPv6 address, so we can use it to get IPv6 address and gateway
-        let net_if = NetworkInterface::show()?
-            .into_iter()
-            .find(|x| {
-                x.name == tun_name
-                    && x.addr
-                        .iter()
-                        .any(|addr| matches!(addr, network_interface::Addr::V4(ifaddr) if ifaddr.ip == address_v4))
+        #[cfg(target_os = "android")]
+        let (dev, address_v6) = {
+            // TUN is created and configured by VpnService, we only take ownership of the fd.
+            // Apps can't bind port 53, so the OS gets a DNS address inside the TUN subnet, see `redirect_dns_v4`
+            let dns_v4 = Ipv4Addr::from(u32::from(address_v4) + 2);
+            let fd = tokio::task::spawn_blocking(move || {
+                sys_net::open_tun(address_v4, TUN_PREFIX_V4, dns_v4, TUN_MTU)
             })
-            .ok_or_else(|| anyhow!("tun interface not found"))?;
+            .await??;
+            config.raw_fd(fd);
+            let dev = tun::create_as_async(&config)?;
+            self.dns_redirect_ip.store(u32::from(dns_v4), Ordering::Relaxed);
+            tracing::info!("using VPN TUN fd {}, address {}, dns {}", fd, address_v4, dns_v4);
+            (dev, Ipv6Addr::UNSPECIFIED)
+        };
 
-        wait_interface_ready(&tun_name).await?;
+        #[cfg(not(target_os = "android"))]
+        let (dev, address_v6) = create_desktop_tun(config, address_v4).await?;
 
-        // remove Multicast
-        #[cfg(target_os = "windows")]
-        {
-            let handle = net_route::Handle::new()?;
-            let route = net_route::Route::new("224.0.0.0".parse().unwrap(), 4)
-                .with_ifindex(net_if.index)
-                .with_gateway(IpAddr::V4(address_v4));
-            if let Err(err) = handle.delete(&route).await {
-                tracing::warn!("delete multicast route error: {:?}", err);
-            }
-        }
+        let writer = self.start_tun_loop(dev, address_v4, gateaway_v4, address_v6)?;
+        Ok((address_v4, address_v6, writer))
+    }
 
-        let address_v6 = net_if
-            .addr
-            .iter()
-            .find_map(|addr| match addr.ip() {
-                IpAddr::V6(addr_v6) => Some(addr_v6),
-                IpAddr::V4(_) => None,
-            })
-            .unwrap_or(Ipv6Addr::UNSPECIFIED);
+    fn start_tun_loop(
+        self: &Arc<Self>,
+        dev: AsyncDevice,
+        address_v4: Ipv4Addr,
+        gateaway_v4: Ipv4Addr,
+        address_v6: Ipv6Addr,
+    ) -> Result<DeviceWriter> {
         let gateaway_v6 = Ipv6Addr::from(u128::from(address_v6) + 1);
-
-        // setup dns
-        #[cfg(not(any(target_os = "windows", target_os = "android")))]
-        {
-            setup_dns(&tun_name, IpAddr::V4(address_v4)).await?;
-            setup_routes(&tun_name, address_v6 != Ipv6Addr::UNSPECIFIED).await?;
-        }
 
         let (writer, mut reader) = dev.split()?;
 
@@ -325,7 +319,7 @@ impl TunService {
             }
         });
 
-        Ok((address_v4, address_v6, writer))
+        Ok(writer)
     }
 
     fn process_packet(
@@ -489,6 +483,11 @@ impl TunService {
     }
 
     fn process_udp_v4_packet(&self, ipv4: &mut Ipv4Header, udp: &mut UdpHeader, address_v4: Ipv4Addr) -> ProcessResult {
+        #[cfg(target_os = "android")]
+        if let Some(result) = self.redirect_dns_v4(ipv4, udp, address_v4) {
+            return result;
+        }
+
         if self.should_reinject_local(ipv4.dst_addr(), address_v4) {
             return ProcessResult::WriteBack;
         }
@@ -565,6 +564,51 @@ impl TunService {
         tracing::debug!("IGMPv6 packet: {:?}, to {}", igmp, ipv6.dst_addr());
     }
 
+    /// The OS VPN API is configured to use `dns_v4` (a non-local address inside the TUN subnet) as DNS server,
+    /// because apps can't bind port 53. Queries to it are rewritten to the internal DNS server and replies back:
+    ///   app -> dns_v4:53                 =>  dns_v4:app_port -> address_v4:dns_port
+    ///   address_v4:dns_port -> dns_v4:app_port  =>  dns_v4:53 -> address_v4:app_port
+    #[cfg(target_os = "android")]
+    fn redirect_dns_v4(
+        &self,
+        ipv4: &mut Ipv4Header,
+        udp: &mut UdpHeader,
+        address_v4: Ipv4Addr,
+    ) -> Option<ProcessResult> {
+        let dns_ip = self.dns_redirect_ip.load(Ordering::Relaxed);
+        if dns_ip == 0 {
+            return None;
+        }
+        let dns_ip = Ipv4Addr::from(dns_ip);
+        if ipv4.dst_addr() != dns_ip {
+            return None;
+        }
+
+        let dns_port = self.dns_redirect_port.load(Ordering::Relaxed);
+        if dns_port == 0 {
+            return Some(ProcessResult::Consume);
+        }
+
+        if udp.dst_port() == DNS_PORT {
+            udp.set_dst_port(dns_port);
+        } else if ipv4.src_addr() == address_v4 && udp.src_port() == dns_port {
+            udp.set_src_port(DNS_PORT);
+        } else {
+            return Some(ProcessResult::Consume);
+        }
+
+        let datagram_len = udp.length();
+        if usize::from(datagram_len) > udp.header().len() + udp.payload().len() {
+            return Some(ProcessResult::Consume);
+        }
+
+        ipv4.set_src_addr(dns_ip);
+        ipv4.set_dst_addr(address_v4);
+        ipv4.compute_checksum();
+        udp.compute_checksum_v4(dns_ip, address_v4, datagram_len);
+        Some(ProcessResult::WriteBack)
+    }
+
     #[cfg(target_os = "macos")]
     fn should_reinject_local<A: PartialEq>(&self, dst_addr: A, address: A) -> bool {
         // macOS can emit scoped traffic for the utun interface address onto the
@@ -637,7 +681,89 @@ fn is_local_v6(addr: Ipv6Addr) -> bool {
     addr.is_loopback() || addr.is_unique_local() || addr.is_unicast_link_local() || addr.is_multicast()
 }
 
+/// Desktop: create and configure the TUN device ourselves. Returns the device and its IPv6 address (if any).
+#[cfg(not(target_os = "android"))]
+async fn create_desktop_tun(mut config: tun::Configuration, address_v4: Ipv4Addr) -> Result<(AsyncDevice, Ipv6Addr)> {
+    let mut tun_name = "cc_tun".to_string();
+
+    #[cfg(not(target_os = "macos"))]
+    config.tun_name(&tun_name);
+
+    #[cfg(target_os = "windows")]
+    {
+        use sys_net::fix_firewall;
+
+        // 32MB should be enough for most cases
+        config.ring_capacity(32 * 1024 * 1024);
+        config.platform_config(|config| {
+            config.dns_servers(&[IpAddr::V4(address_v4)]);
+        });
+        fix_firewall();
+    }
+
+    #[cfg(target_os = "linux")]
+    config.platform_config(|config| {
+        // requiring root privilege to acquire complete functions
+        config.ensure_root_privileges(true);
+    });
+
+    let dev = tun::create_as_async(&config)?;
+    tun_name = dev.tun_name().unwrap_or(tun_name.to_string());
+
+    // This method does't wait for tun to be fully up, but return address immediately
+    // but it returns all addresses include IPv6 address, so we can use it to get IPv6 address and gateway
+    let net_if = NetworkInterface::show()?
+        .into_iter()
+        .find(|x| {
+            x.name == tun_name
+                && x.addr
+                    .iter()
+                    .any(|addr| matches!(addr, network_interface::Addr::V4(ifaddr) if ifaddr.ip == address_v4))
+        })
+        .ok_or_else(|| anyhow!("tun interface not found"))?;
+
+    wait_interface_ready(&tun_name).await?;
+
+    // remove Multicast
+    #[cfg(target_os = "windows")]
+    {
+        let handle = net_route::Handle::new()?;
+        let route = net_route::Route::new("224.0.0.0".parse().unwrap(), 4)
+            .with_ifindex(net_if.index)
+            .with_gateway(IpAddr::V4(address_v4));
+        if let Err(err) = handle.delete(&route).await {
+            tracing::warn!("delete multicast route error: {:?}", err);
+        }
+    }
+
+    let address_v6 = net_if
+        .addr
+        .iter()
+        .find_map(|addr| match addr.ip() {
+            IpAddr::V6(addr_v6) => Some(addr_v6),
+            IpAddr::V4(_) => None,
+        })
+        .unwrap_or(Ipv6Addr::UNSPECIFIED);
+
+    // setup dns
+    #[cfg(not(any(target_os = "windows", target_os = "android")))]
+    {
+        setup_dns(&tun_name, IpAddr::V4(address_v4)).await?;
+        setup_routes(&tun_name, address_v6 != Ipv6Addr::UNSPECIFIED).await?;
+    }
+
+    Ok((dev, address_v6))
+}
+
+#[cfg(not(target_os = "android"))]
 async fn wait_interface_ready(tun_name: &str) -> Result<()> {
+    use anyhow::bail;
+    use std::time::Duration;
+    use tokio::time::sleep;
+
+    const WAIT_IF_READY_TIMEOUT: Duration = Duration::from_secs(15);
+    const WAIT_IF_READY_INTERVAL: Duration = Duration::from_millis(100);
+
     let mut cur_iter_to_show = 0;
     let instant = std::time::Instant::now();
     loop {

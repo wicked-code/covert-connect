@@ -1,8 +1,12 @@
+mod vpn_bridge;
+
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use anyhow::Result;
 
 use crate::DefaultIf;
+
+pub use vpn_bridge::{app_dir, close_tun, init_jni, open_tun, protect_socket};
 
 pub fn find_default_if() -> Result<DefaultIf> {
     Ok(DefaultIf {

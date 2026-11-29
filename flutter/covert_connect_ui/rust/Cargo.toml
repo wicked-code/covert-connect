@@ -34,6 +34,10 @@ tarpc.workspace = true
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 privesc = "1.2.0"
 
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+sys-net.workspace = true
+
 [features]
 default = ["rustls_ring"]
 aws_lc_rs = ["tokio-rustls/aws_lc_rs"]

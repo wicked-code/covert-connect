@@ -70,6 +70,7 @@ class _RouteListState extends State<RouteList> {
     final selectedColor = colorScheme.primary.withValues(alpha: 0.05);
 
     double hPadding = isDesktop ? 7 : 0;
+    double actionColumnWidth = isDesktop ? 35 : 48;
 
     Color rowColorEven = darken(colorScheme.surface, 0.95, 1.05, theme.brightness).withValues(alpha: 0.57);
 
@@ -95,7 +96,7 @@ class _RouteListState extends State<RouteList> {
                     ),
                   ),
                   Expanded(child: Text("Server", style: headerTextStyle)),
-                  Container(width: 35),
+                  Container(width: actionColumnWidth),
                 ],
               ),
             ),
@@ -150,7 +151,7 @@ class _RouteListState extends State<RouteList> {
                               ),
                             ),
                             SizedBox(
-                              width: 35,
+                              width: actionColumnWidth,
                               child: _Cell(
                                 index: index,
                                 onHover: _hoverRow,

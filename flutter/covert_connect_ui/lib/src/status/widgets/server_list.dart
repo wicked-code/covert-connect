@@ -99,11 +99,11 @@ class _ServerListState extends State<ServerList> {
       theme.brightness,
     ).withValues(alpha: theme.brightness == Brightness.dark ? 0.33: 0.57);
 
-    const columnSizes = <int, TableColumnWidth>{
+    final columnSizes = <int, TableColumnWidth>{
       0: FixedColumnWidth(40),
       1: FlexColumnWidth(),
       2: FixedColumnWidth(115),
-      3: FixedColumnWidth(63),
+      3: FixedColumnWidth(isDesktop ? 63 : 96),
     };
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 8),

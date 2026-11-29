@@ -57,6 +57,9 @@ windows-sys = { version = "0.61.2", features = [
 ] }
 net-route = "0.4.6"
 
+[target.'cfg(target_os = "android")'.dependencies]
+android_log-sys = "0.3"
+
 [features]
 aws_lc_rs = [
     "tokio-rustls/aws_lc_rs",

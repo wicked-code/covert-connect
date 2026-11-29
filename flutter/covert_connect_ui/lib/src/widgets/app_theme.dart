@@ -17,7 +17,7 @@ class AppTheme extends StatelessWidget {
       brightness: Brightness.light,
       colorScheme: const ColorScheme.light(
         primary: Color(0xFF242C46),
-        secondary: Color(0xFF0FBA81),
+        secondary: Color(0xFF009E6B),
         tertiary: Color(0xFF4A93D7),
         onSecondary: Color(0xFFFBFBFB),
         onTertiary: Color(0xFFFBFBFB),

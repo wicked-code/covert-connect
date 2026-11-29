@@ -1,5 +1,5 @@
 use crate::tun::dns_mapper::DnsMapper;
-use anyhow::{Result, anyhow, bail};
+use anyhow::{Context, Result, anyhow, bail};
 use hickory_net::{xfer::Protocol as HickoryProtocol, runtime::Time};
 use hickory_proto::{
     op::{Header, HeaderCounts, LowerQuery, MessageType, Metadata, OpCode, ResponseCode},
@@ -165,39 +165,31 @@ impl DnsServer {
         Ok(())
     }
 
-    pub async fn start(self: &Arc<Self>, addr: Ipv4Addr) -> Result<()> {
+    /// Starts UDP and TCP DNS servers on `addr:port` (`port` 0 = ephemeral). Returns the bound port.
+    pub async fn start(self: &Arc<Self>, addr: Ipv4Addr, port: u16) -> Result<u16> {
         let handler = DnsHandler {
             dns_mapper: self.dns_mapper.clone(),
         };
         let mut s = Server::new(handler);
 
-        let mut has_server = UdpSocket::bind(SocketAddr::new(IpAddr::V4(addr), 53))
+        // UDP is required: it's what clients use, and the mobile DNS redirect only handles UDP
+        let udp = UdpSocket::bind(SocketAddr::new(IpAddr::V4(addr), port))
             .await
-            .map(|x| {
-                tracing::info!("UDP dns server listening on: {}", addr);
-                s.register_socket(x);
-            })
-            .inspect_err(|x| {
-                tracing::error!("failed to listen UDP DNS server on {}: {}", addr, x);
-            })
-            .is_ok();
+            .with_context(|| format!("failed to listen UDP DNS server on {}:{}", addr, port))?;
+        let port = udp.local_addr()?.port();
+        tracing::info!("UDP dns server listening on: {}:{}", addr, port);
+        s.register_socket(udp);
 
-        has_server |= TcpListener::bind(SocketAddr::new(IpAddr::V4(addr), 53))
-            .await
-            .map(|x| {
-                tracing::info!("TCP dns server listening on: {}", addr);
-                s.register_listener(x, DEFAULT_DNS_SERVER_TIMEOUT, DEFAULT_STREAM_BUFFER_SIZE);
-            })
-            .inspect_err(|x| {
-                tracing::error!("failed to listen TCP DNS server on {}: {}", addr, x);
-            })
-            .is_ok();
-
-        if has_server {
-            *self.server.lock() = Some(s);
-            Ok(())
-        } else {
-            bail!("failed to start DNS server on {}", addr);
+        // TCP is optional, it's used only for truncated responses
+        match TcpListener::bind(SocketAddr::new(IpAddr::V4(addr), port)).await {
+            Ok(listener) => {
+                tracing::info!("TCP dns server listening on: {}:{}", addr, port);
+                s.register_listener(listener, DEFAULT_DNS_SERVER_TIMEOUT, DEFAULT_STREAM_BUFFER_SIZE);
+            }
+            Err(err) => tracing::warn!("failed to listen TCP DNS server on {}:{}: {}", addr, port, err),
         }
+
+        *self.server.lock() = Some(s);
+        Ok(port)
     }
 }

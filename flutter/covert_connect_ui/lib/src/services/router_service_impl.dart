@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:covert_connect/src/rust/api/service.dart';
 import 'package:covert_connect/src/rust/api/wrappers.dart';
+import 'package:covert_connect/src/services/android_vpn.dart';
 import 'package:covert_connect/src/services/router_service.dart';
 
 class RouterServiceImpl implements RouterServiceBase {
@@ -14,6 +17,10 @@ class RouterServiceImpl implements RouterServiceBase {
 
   Future<void> init() async {
     await router.start();
+    // the saved state may already require the VPN
+    if (Platform.isAndroid && await router.getState() != ClientState.off) {
+      await AndroidVpn.prepare();
+    }
   }
 
   @override
@@ -36,6 +43,9 @@ class RouterServiceImpl implements RouterServiceBase {
 
   @override
   Future<void> setState(ClientState state) async {
+    if (Platform.isAndroid && state != ClientState.off && !await AndroidVpn.prepare()) {
+      return; // VPN permission denied, keep the current state
+    }
     await router.setState(state: state);
   }
 

@@ -1,8 +1,6 @@
 use anyhow::Result;
 use arc_swap::ArcSwap;
-use hickory_net::runtime::TokioRuntimeProvider;
 use hickory_resolver::{
-    TokioResolver,
     config::{CLOUDFLARE, GOOGLE, ResolverConfig, ServerGroup},
     lookup_ip::LookupIp,
 };
@@ -27,14 +25,25 @@ const UPDATE_INTERVAL: std::time::Duration = std::time::Duration::from_secs(5);
 use crate::{streams::upgrade_stream::UpgradeStream, utils::cancellable_task::CancellableTask};
 use sys_net::{NoInterfaceFoundError, find_default_if};
 
+#[cfg(target_os = "android")]
+mod protected_runtime;
+
+// on Android resolver sockets must be protected from looping into our own VPN
+#[cfg(target_os = "android")]
+type DnsRuntimeProvider = protected_runtime::ProtectedRuntimeProvider;
+#[cfg(not(target_os = "android"))]
+type DnsRuntimeProvider = hickory_net::runtime::TokioRuntimeProvider;
+
+type DnsResolver = hickory_resolver::Resolver<DnsRuntimeProvider>;
+
 pub enum StreamType {
     TcpStream(TcpStream),
     UpgradeStream(Box<UpgradeStream<TlsStream<TcpStream>>>),
 }
 
 pub struct Resolver {
-    local: Option<TokioResolver>,
-    fallback: Vec<TokioResolver>,
+    local: Option<DnsResolver>,
+    fallback: Vec<DnsResolver>,
 }
 
 pub struct Egress {
@@ -64,6 +73,9 @@ impl Egress {
         // moreover if outbound ip is different there is no practical usage of such replay
         tls_cfg.enable_early_data = true;
         tls_cfg.resumption = tls_cfg.resumption.tls12_resumption(Tls12Resumption::SessionIdOnly);
+        // fallback resolvers must work before the outbound interface is known (or when it can't be detected, e.g. Android)
+        let mut resolver = Resolver::new(None);
+        resolver.add_default_fallbacks(IpAddr::V4(Ipv4Addr::UNSPECIFIED), IpAddr::V6(Ipv6Addr::UNSPECIFIED));
         Arc::new(Self {
             outbound_ipv4: ArcSwap::from_pointee(SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), 0)),
             outbound_ipv6: ArcSwap::from_pointee(SocketAddr::new(IpAddr::V6(Ipv6Addr::UNSPECIFIED), 0)),
@@ -73,7 +85,7 @@ impl Egress {
             outbound_if_index: ArcSwap::from_pointee(0),
             outbound_dns: ArcSwap::from_pointee(Vec::new()),
             tls_cfg: Arc::new(tls_cfg),
-            resolver: ArcSwap::from_pointee(Resolver::new(None)),
+            resolver: ArcSwap::from_pointee(resolver),
             update_task: CancellableTask::new("EgressUpdateTask"),
         })
     }
@@ -135,6 +147,8 @@ impl Egress {
     pub async fn connect_tcp(&self, target: SocketAddr) -> io::Result<TcpStream> {
         if target.is_ipv4() {
             let socket = TcpSocket::new_v4()?;
+            #[cfg(target_os = "android")]
+            sys_net::protect_socket(&socket)?;
             // bind socket to outbound IF
             socket.bind(**self.outbound_ipv4.load())?;
             #[cfg(target_os = "linux")]
@@ -151,6 +165,8 @@ impl Egress {
             Ok(stream)
         } else {
             let socket = TcpSocket::new_v6()?;
+            #[cfg(target_os = "android")]
+            sys_net::protect_socket(&socket)?;
             // bind socket to outbound IF
             socket.bind(**self.outbound_ipv6.load())?;
             #[cfg(target_os = "linux")]
@@ -176,6 +192,8 @@ impl Egress {
         };
 
         let socket = UdpSocket::bind(outbound_address).await?;
+        #[cfg(target_os = "android")]
+        sys_net::protect_socket(&socket)?;
         #[cfg(target_os = "linux")]
         {
             let if_name = self.outbound_if_name.load();
@@ -193,6 +211,8 @@ impl Egress {
             (Domain::IPV6, Protocol::ICMPV6, **self.outbound_ipv6.load())
         };
         let socket = Socket::new(domain, Type::RAW, Some(protocol))?;
+        #[cfg(target_os = "android")]
+        sys_net::protect_socket(&socket)?;
         socket.set_nonblocking(true)?;
         #[cfg(target_os = "linux")]
         {
@@ -280,8 +300,7 @@ impl Egress {
         };
 
         let mut resolver = Resolver::new(local_config);
-        resolver.add_fallback(&GOOGLE, if_ipv4, if_ipv6);
-        resolver.add_fallback(&CLOUDFLARE, if_ipv4, if_ipv6);
+        resolver.add_default_fallbacks(if_ipv4, if_ipv6);
 
         self.resolver.store(Arc::new(resolver));
 
@@ -346,7 +365,7 @@ fn is_invalid_address(ip: IpAddr) -> bool {
 impl Resolver {
     pub fn new(local_config: Option<ResolverConfig>) -> Self {
         let local = local_config.and_then(|config| {
-            match TokioResolver::builder_with_config(config, TokioRuntimeProvider::default()).build() {
+            match DnsResolver::builder_with_config(config, DnsRuntimeProvider::default()).build() {
                 Ok(resolver) => Some(resolver),
                 Err(err) => {
                     tracing::error!("Failed to create local resolver: {:?}", err);
@@ -361,13 +380,19 @@ impl Resolver {
         }
     }
 
+    pub fn add_default_fallbacks(&mut self, if_ipv4: IpAddr, if_ipv6: IpAddr) {
+        // TODO: ??? get fallback from config
+        self.add_fallback(&GOOGLE, if_ipv4, if_ipv6);
+        self.add_fallback(&CLOUDFLARE, if_ipv4, if_ipv6);
+    }
+
     pub fn add_fallback(&mut self, group: &ServerGroup, if_ipv4: IpAddr, if_ipv6: IpAddr) {
         self.add_fallback_with_config(with_bind_addr(ResolverConfig::https(group), if_ipv4, if_ipv6));
         self.add_fallback_with_config(with_bind_addr(ResolverConfig::tls(group), if_ipv4, if_ipv6));
     }
 
     pub fn add_fallback_with_config(&mut self, config: ResolverConfig) {
-        match TokioResolver::builder_with_config(config, TokioRuntimeProvider::default()).build() {
+        match DnsResolver::builder_with_config(config, DnsRuntimeProvider::default()).build() {
             Ok(resolver) => self.fallback.push(resolver),
             Err(err) => {
                 tracing::error!("Failed to create fallback resolver: {:?}", err);
