@@ -11,33 +11,64 @@ class MobileFooter extends StatelessWidget {
     final double bottomNavHeight = MediaQuery.paddingOf(context).bottom;
 
     final theme = Theme.of(context);
+    final color = theme.colorScheme.secondary;
     return Padding(
       padding: EdgeInsets.only(bottom: bottomNavHeight),
-      child: TabBar(
-        controller: tabController,
-        labelColor: theme.colorScheme.secondary,
-        indicatorColor: theme.colorScheme.secondary,
-        // indicatorAlignment: TabBarIndicatorAlignment.top,
-        indicator: BoxDecoration(
-          border: Border(top: BorderSide(color:  theme.colorScheme.secondary, width: 3.0)),
-          borderRadius: BorderRadius.only(topLeft: Radius.circular(3.0), topRight: Radius.circular(3.0)),
-        ),
-        dividerColor: Colors.transparent,
-        tabs: [
-          Tab(text: "Status"),
-          Tab(text: "Routes"),
-          Tab(text: "Apps"),
-          Tab(
-            icon: buildSvg(
-              "assets/icons/settings2.svg",
-              width: 20,
-              height: 20,
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.81),
-            ),
-            text: "Settings",
+      child: Stack(
+        children: [
+          Positioned(left: 0, right: 0, top: 0, child: Container(height: 1, color: theme.dividerColor)),
+          TabBar(
+            controller: tabController,
+            labelColor: color,
+            indicatorColor: color,
+            indicator: _TopTabIndicator(color: color),
+            dividerColor: Colors.transparent,
+            tabs: [
+              Tab(text: "Status"),
+              Tab(text: "Routes"),
+              Tab(text: "Apps"),
+              Tab(
+                icon: Builder(
+                  builder: (context) =>
+                      buildSvg("assets/icons/settings2.svg", width: 20, height: 20, color: IconTheme.of(context).color),
+                ),
+                text: "Settings",
+              ),
+            ],
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Mirror of Material's underline indicator: a bar along the top edge with rounded bottom corners.
+class _TopTabIndicator extends Decoration {
+  const _TopTabIndicator({required this.color});
+
+  final Color color;
+  final double thickness = 3.0;
+  final double radius = 3.0;
+
+  @override
+  BoxPainter createBoxPainter([VoidCallback? onChanged]) => _TopTabIndicatorPainter(this, onChanged);
+}
+
+class _TopTabIndicatorPainter extends BoxPainter {
+  _TopTabIndicatorPainter(this.decoration, super.onChanged);
+
+  final _TopTabIndicator decoration;
+
+  @override
+  void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
+    final size = configuration.size;
+    if (size == null) return;
+
+    final rect = Rect.fromLTWH(offset.dx, offset.dy, size.width, decoration.thickness);
+    final corner = Radius.circular(decoration.radius);
+    canvas.drawRRect(
+      RRect.fromRectAndCorners(rect, bottomLeft: corner, bottomRight: corner),
+      Paint()..color = decoration.color,
     );
   }
 }
