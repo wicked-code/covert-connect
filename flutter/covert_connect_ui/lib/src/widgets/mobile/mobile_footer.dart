@@ -24,20 +24,29 @@ class MobileFooter extends StatelessWidget {
             indicator: _TopTabIndicator(color: color),
             dividerColor: Colors.transparent,
             tabs: [
-              Tab(text: "Status"),
-              Tab(text: "Routes"),
-              Tab(text: "Apps"),
-              Tab(
-                icon: Builder(
-                  builder: (context) =>
-                      buildSvg("assets/icons/settings2.svg", width: 20, height: 20, color: IconTheme.of(context).color),
-                ),
-                text: "Settings",
-              ),
+              _Tab(icon: "assets/icons/tab-status-gauge.svg", text: "Status"),
+              _Tab(icon: "assets/icons/tab-routes-shuffle.svg", text: "Routes"),
+              _Tab(icon: "assets/icons/tab-apps-grid.svg", text: "Apps"),
+              _Tab(icon: "assets/icons/settings2.svg", text: "Settings"),
             ],
           ),
         ],
       ),
+    );
+  }
+}
+
+class _Tab extends StatelessWidget {
+  const _Tab({required this.icon, required this.text});
+
+  final String icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tab(
+      icon: Builder(builder: (context) => buildSvg(icon, width: 20, height: 20, color: IconTheme.of(context).color)),
+      text: text,
     );
   }
 }
