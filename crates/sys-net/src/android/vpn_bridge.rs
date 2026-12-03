@@ -11,7 +11,7 @@ use jni::{
 };
 use std::{
     io,
-    net::Ipv4Addr,
+    net::{IpAddr, Ipv4Addr},
     os::fd::{AsFd, AsRawFd, RawFd},
     path::PathBuf,
     sync::OnceLock,
@@ -91,6 +91,29 @@ pub fn app_dir() -> Result<PathBuf> {
         Ok(String::from(env.get_string(&JString::from(value))?))
     })?;
     Ok(PathBuf::from(dir))
+}
+
+/// DNS servers of the network underneath the VPN, `None` when there is no network.
+pub fn dns_servers() -> Result<Option<Vec<IpAddr>>> {
+    let servers = with_bridge(|env, class| {
+        let value = env.call_static_method(class, "dnsServers", "()Ljava/lang/String;", &[])?.l()?;
+        if value.is_null() {
+            return Ok(None);
+        }
+        Ok(Some(String::from(env.get_string(&JString::from(value))?)))
+    })?;
+
+    Ok(servers.map(|servers| {
+        servers
+            .split(',')
+            .filter(|ip| !ip.is_empty())
+            .filter_map(|ip| {
+                ip.parse()
+                    .inspect_err(|err| tracing::warn!("invalid DNS server address {}: {}", ip, err))
+                    .ok()
+            })
+            .collect()
+    }))
 }
 
 /// Calls `f` with an attached JNI env and the `VpnBridge` class. Java exceptions are converted to errors.

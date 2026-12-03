@@ -22,11 +22,16 @@ object VpnBridge {
     fun init(context: Context) {
         if (appContext != null) return
         appContext = context.applicationContext
+        UnderlyingNetwork.start(context.applicationContext)
         System.loadLibrary("rust_lib_covert_connect")
     }
 
     @JvmStatic
     fun appDir(): String = context().filesDir.absolutePath
+
+    /** DNS servers of the network underneath the VPN joined with ',', or null when there is no network. */
+    @JvmStatic
+    fun dnsServers(): String? = UnderlyingNetwork.dnsServers?.joinToString(",")
 
     @JvmStatic
     fun protect(fd: Int): Boolean {
