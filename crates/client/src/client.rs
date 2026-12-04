@@ -186,6 +186,10 @@ impl Client {
         match proxy_state {
             ClientState::Off => {
                 self.tun_service.stop().await;
+                #[cfg(target_os = "android")]
+                if let Err(err) = sys_net::close_tun() {
+                    tracing::error!("stop VPN service error: {:?}", err);
+                }
                 self.router.cancel_all().await;                
                 self.info.clear_stats().await;
             }

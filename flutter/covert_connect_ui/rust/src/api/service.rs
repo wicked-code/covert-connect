@@ -1,4 +1,4 @@
-use anyhow::{Result, anyhow, bail};
+use anyhow::{Result, anyhow};
 use std::sync::{Arc, OnceLock, atomic::Ordering};
 use tokio::net::lookup_host;
 
@@ -8,7 +8,7 @@ use flutter_rust_bridge::frb;
 
 use crate::api::backend::ClientBackend;
 use crate::api::wrappers::{ProtocolConfig, ServerConfig};
-use client::log::{LogLine, init_trace_log};
+use client::log::LogLine;
 
 const MAX_CONNECT_RETRY: usize = 5;
 const CONNECT_RETRY_INTERVAL_MS: u64 = 1000;
@@ -57,43 +57,15 @@ impl ClientService {
         }
     }
 
-    /// Mobile (Android/iOS): run the client in-process.
+    /// Mobile (Android/iOS): run the client in-process. The client is process-wide, see `mobile_client`.
     #[cfg(any(target_os = "android", target_os = "ios"))]
     pub async fn start(&self) -> Result<()> {
         use crate::api::backend::LocalBackend;
-        use client::client::Client;
 
-        #[cfg(target_os = "android")]
-        let config_dir = {
-            // Android has no usable temp/home dirs for apps, use app private storage
-            let app_dir = sys_net::app_dir()?;
-            client::log::set_log_dir(app_dir.join("logs"))?;
-            app_dir
-        };
-
-        #[cfg(target_os = "ios")]
-        let config_dir = directories::ProjectDirs::from("com", "wicked-code", "covert-connect")
-            .ok_or_else(|| anyhow!("Failed to get config directory"))?
-            .config_dir()
-            .to_path_buf();
-
-        if let Err(err) = init_trace_log("cc-client-ui") {
-            println!("Failed to initialize trace log: {:?}", err);
-            bail!("Failed to initialize trace log: {:?}", err);
-        }
-
-        let client_instance = Client::new(config_dir.join("config.toml"));
-        client_instance.initialize().await?;
-
+        let client = crate::mobile_client::get_or_start().await?;
         self.client
-            .set(Arc::new(LocalBackend(client_instance.clone())))
+            .set(Arc::new(LocalBackend(client)))
             .map_err(|_| anyhow!("client already initialized"))?;
-
-        flutter_rust_bridge::spawn(async move {
-            if let Err(err) = client_instance.serve().await {
-                tracing::error!("serve: {:?}", err);
-            }
-        });
 
         Ok(())
     }
@@ -103,7 +75,9 @@ impl ClientService {
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     pub async fn start(&self) -> Result<()> {
         use crate::api::backend::RemoteBackend;
+        use anyhow::bail;
         use client::api::{ClientApiClient, connect_client_api};
+        use client::log::init_trace_log;
 
         if let Err(err) = init_trace_log("cc-client-ui") {
             println!("Failed to initialize trace log: {:?}", err);
@@ -325,6 +299,7 @@ fn spawn_tray() -> Result<()> {
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn spawn_client() -> Result<()> {
+    use anyhow::bail;
     use privesc::PrivilegedCommand;
 
     let exe = std::env::current_exe()?;

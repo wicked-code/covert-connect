@@ -6,7 +6,7 @@
 
 use anyhow::{Result, anyhow, bail};
 use jni::{
-    JNIEnv, JavaVM,
+    JNIEnv, JavaVM, NativeMethod,
     objects::{GlobalRef, JClass, JString, JValue},
 };
 use std::{
@@ -27,15 +27,21 @@ struct Jni {
 
 static JNI: OnceLock<Jni> = OnceLock::new();
 
-/// Must be called from `JNI_OnLoad`.
-pub fn init_jni(vm: JavaVM) -> Result<()> {
+/// Must be called from `JNI_OnLoad`. `natives` are registered on the `VpnBridge` class.
+pub fn init_jni(vm: JavaVM, natives: &[NativeMethod]) -> Result<()> {
     let bridge = {
         let mut env = vm.get_env()?;
         let class = env.find_class(BRIDGE_CLASS)?;
+        env.register_native_methods(&class, natives)?;
         env.new_global_ref(class)?
     };
     JNI.set(Jni { vm, bridge })
         .map_err(|_| anyhow!("JNI already initialized"))
+}
+
+/// Whether the user has allowed this app to run a VPN (`VpnService.prepare` returns null).
+pub fn has_vpn_consent() -> Result<bool> {
+    with_bridge(|env, class| env.call_static_method(class, "hasConsent", "()Z", &[])?.z())
 }
 
 /// Excludes the socket from the VPN (`VpnService.protect`), so egress traffic doesn't loop back into the TUN.
@@ -79,7 +85,7 @@ pub fn open_tun(address: Ipv4Addr, prefix: u8, dns: Ipv4Addr, mtu: u16) -> Resul
     Ok(fd)
 }
 
-/// Stops the VPN service. The VPN interface itself goes away when the TUN fd is closed.
+/// Stops the VPN service, which removes its notification. The VPN interface itself goes away when the TUN fd is closed.
 pub fn close_tun() -> Result<()> {
     with_bridge(|env, class| env.call_static_method(class, "closeTun", "()V", &[])?.v())
 }

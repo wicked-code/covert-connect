@@ -159,9 +159,6 @@ impl TunService {
         {
             self.dns_redirect_ip.store(0, Ordering::Relaxed);
             self.dns_redirect_port.store(0, Ordering::Relaxed);
-            if let Err(err) = sys_net::close_tun() {
-                tracing::error!("close VPN error: {:?}", err);
-            }
         }
 
         // Flush system DNS cache after stop

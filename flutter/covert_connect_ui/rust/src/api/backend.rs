@@ -97,7 +97,7 @@ impl ClientBackend for LocalBackend {
         get_trace_log(start, end, limit).await
     }
     async fn shutdown(&self) -> Result<()> {
-        self.0.shutdown().await;
+        // the client is process-wide and outlives the UI (see `mobile_client`), the VPN is stopped by switching to Off
         Ok(())
     }
 }

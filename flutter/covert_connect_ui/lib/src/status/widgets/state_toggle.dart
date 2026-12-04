@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:animated_toggle_switch/animated_toggle_switch.dart';
 import 'package:collection/collection.dart';
 import 'package:covert_connect/di.dart';
 import 'package:covert_connect/src/rust/api/wrappers.dart';
 import 'package:covert_connect/src/services/router_service.dart';
 import 'package:flutter/material.dart';
+
+const _kStatePollInterval = Duration(seconds: 1);
 
 class StateToggle extends StatefulWidget {
   const StateToggle({super.key, this.onChanged});
@@ -16,17 +20,30 @@ class StateToggle extends StatefulWidget {
 
 class _StateToggleState extends State<StateToggle> {
   ClientState? _state;
+  late final Timer _timer;
+  int _pendingChanges = 0;
+  int _changeId = 0;
 
   void _setProxyState(ClientState state) async {
-    await _update(state);
-    Future.delayed(Duration(seconds: 2), () => _update(null));
-    await di<RouterServiceBase>().setState(state);
+    _pendingChanges++;
+    _changeId++;
+    try {
+      await _update(state);
+      await di<RouterServiceBase>().setState(state);
+    } finally {
+      _pendingChanges--;
+    }
+    await _update(null);
   }
 
   Future<void> _update(ClientState? state) async {
-    _state = state ?? await di<RouterServiceBase>().getState();
-    widget.onChanged?.call(_state!);
-    if (mounted) setState(() {});
+    final changeId = _changeId;
+    final newState = state ?? await di<RouterServiceBase>().getState();
+    final staleRead = state == null && (_pendingChanges > 0 || changeId != _changeId);
+    if (!mounted || staleRead || newState == _state) return;
+    _state = newState;
+    widget.onChanged?.call(newState);
+    setState(() {});
   }
 
   ClientState _toProxyState(String value) {
@@ -36,7 +53,16 @@ class _StateToggleState extends State<StateToggle> {
   @override
   void initState() {
     _update(null);
+    _timer = Timer.periodic(_kStatePollInterval, (_) {
+      if (_pendingChanges == 0) _update(null);
+    });
     super.initState();
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
   }
 
   @override

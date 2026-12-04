@@ -17,10 +17,6 @@ class RouterServiceImpl implements RouterServiceBase {
 
   Future<void> init() async {
     await router.start();
-    // the saved state may already require the VPN
-    if (Platform.isAndroid && await router.getState() != ClientState.off) {
-      await AndroidVpn.prepare();
-    }
   }
 
   @override
