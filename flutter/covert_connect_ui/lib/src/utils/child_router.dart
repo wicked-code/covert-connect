@@ -24,8 +24,8 @@ class ChildNavigatorState extends State<ChildNavigator> {
     return PopScope(
       canPop: false, // Initially disable system back gestures
       onPopInvokedWithResult: (bool didPop, Object? result) async {
-        if (didPop) {
-          return; // Pop already happened, do nothing
+        if (didPop || !widget.selected) {
+          return;
         }
         final NavigatorState? childNavigator = navigatorKey.currentState;
         if (childNavigator != null && childNavigator.canPop()) {
