@@ -84,7 +84,7 @@ impl DnsHandler {
                 let response = builder.build_no_records(response_metadata);
                 response_handle.send_response(response).await?
             }
-            RecordType::SVCB => {
+            RecordType::SVCB | RecordType::HTTPS => {
                 response_metadata.authoritative = true;
 
                 let response = builder.build_no_records(response_metadata);
@@ -165,7 +165,7 @@ impl DnsServer {
         Ok(())
     }
 
-    /// Starts UDP and TCP DNS servers on `addr:port` (`port` 0 = ephemeral). Returns the bound port.
+    /// Starts UDP (and on desktop TCP) DNS servers on `addr:port` (`port` 0 = ephemeral). Returns the bound port.
     pub async fn start(self: &Arc<Self>, addr: Ipv4Addr, port: u16) -> Result<u16> {
         let handler = DnsHandler {
             dns_mapper: self.dns_mapper.clone(),
@@ -180,13 +180,16 @@ impl DnsServer {
         tracing::info!("UDP dns server listening on: {}:{}", addr, port);
         s.register_socket(udp);
 
-        // TCP is optional, it's used only for truncated responses
-        match TcpListener::bind(SocketAddr::new(IpAddr::V4(addr), port)).await {
-            Ok(listener) => {
-                tracing::info!("TCP dns server listening on: {}:{}", addr, port);
-                s.register_listener(listener, DEFAULT_DNS_SERVER_TIMEOUT, DEFAULT_STREAM_BUFFER_SIZE);
+        // TCP is optional, it's used only for truncated responses, which ours never are.
+        // On Android it's unreachable: the DNS redirect handles UDP only.
+        if !cfg!(target_os = "android") {
+            match TcpListener::bind(SocketAddr::new(IpAddr::V4(addr), port)).await {
+                Ok(listener) => {
+                    tracing::info!("TCP dns server listening on: {}:{}", addr, port);
+                    s.register_listener(listener, DEFAULT_DNS_SERVER_TIMEOUT, DEFAULT_STREAM_BUFFER_SIZE);
+                }
+                Err(err) => tracing::warn!("failed to listen TCP DNS server on {}:{}: {}", addr, port, err),
             }
-            Err(err) => tracing::warn!("failed to listen TCP DNS server on {}:{}: {}", addr, port, err),
         }
 
         *self.server.lock() = Some(s);
