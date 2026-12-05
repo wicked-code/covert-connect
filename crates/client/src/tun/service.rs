@@ -532,6 +532,8 @@ impl TunService {
             return;
         }
 
+        // TODO: ??? use dst_addr + icmp.identifier() as key
+        // TODO: ??? android needs specific support
         self.icmp_nat.send(
             SocketAddr::new(IpAddr::V4(ipv4.src_addr()), 0),
             SocketAddr::new(IpAddr::V4(ipv4.dst_addr()), 0),
