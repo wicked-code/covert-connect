@@ -12,6 +12,11 @@ pub use macos::*;
 #[cfg(target_os = "windows")]
 pub use windows::*;
 
+#[cfg(target_os = "android")]
+mod android;
+#[cfg(target_os = "android")]
+pub use android::process_path_by_connection;
+
 use anyhow::{Result, bail};
 use netstat2::{AddressFamilyFlags, ProtocolFlags, ProtocolSocketInfo, iterate_sockets_info};
 use std::net::SocketAddr;
@@ -23,6 +28,12 @@ pub enum Protocol {
     TCP,
     /// User Datagram Protocol.
     UDP,
+}
+
+/// Path of the process that owns the connection. Only the local address is needed here.
+#[cfg(not(target_os = "android"))]
+pub fn process_path_by_connection(local: SocketAddr, _remote: SocketAddr, protocol: Protocol) -> Result<String> {
+    process_path_by_local_addr(local, protocol)
 }
 
 pub fn process_path_by_local_addr(addr: SocketAddr, protocol: Protocol) -> Result<String> {

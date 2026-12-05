@@ -48,7 +48,8 @@ pub fn has_vpn_consent() -> Result<bool> {
 pub fn protect_socket<S: AsFd>(socket: &S) -> io::Result<()> {
     let fd = socket.as_fd().as_raw_fd();
     let protected = with_bridge(|env, class| {
-        env.call_static_method(class, "protect", "(I)Z", &[JValue::Int(fd)])?.z()
+        env.call_static_method(class, "protect", "(I)Z", &[JValue::Int(fd)])?
+            .z()
     })
     .map_err(io::Error::other)?;
 
@@ -93,7 +94,9 @@ pub fn close_tun() -> Result<()> {
 /// App private files directory (`Context.getFilesDir()`).
 pub fn app_dir() -> Result<PathBuf> {
     let dir = with_bridge(|env, class| {
-        let value = env.call_static_method(class, "appDir", "()Ljava/lang/String;", &[])?.l()?;
+        let value = env
+            .call_static_method(class, "appDir", "()Ljava/lang/String;", &[])?
+            .l()?;
         Ok(String::from(env.get_string(&JString::from(value))?))
     })?;
     Ok(PathBuf::from(dir))
@@ -102,7 +105,9 @@ pub fn app_dir() -> Result<PathBuf> {
 /// DNS servers of the network underneath the VPN, `None` when there is no network.
 pub fn dns_servers() -> Result<Option<Vec<IpAddr>>> {
     let servers = with_bridge(|env, class| {
-        let value = env.call_static_method(class, "dnsServers", "()Ljava/lang/String;", &[])?.l()?;
+        let value = env
+            .call_static_method(class, "dnsServers", "()Ljava/lang/String;", &[])?
+            .l()?;
         if value.is_null() {
             return Ok(None);
         }
@@ -123,7 +128,7 @@ pub fn dns_servers() -> Result<Option<Vec<IpAddr>>> {
 }
 
 /// Calls `f` with an attached JNI env and the `VpnBridge` class. Java exceptions are converted to errors.
-fn with_bridge<T>(f: impl FnOnce(&mut JNIEnv, &JClass) -> jni::errors::Result<T>) -> Result<T> {
+pub fn with_bridge<T>(f: impl FnOnce(&mut JNIEnv, &JClass) -> jni::errors::Result<T>) -> Result<T> {
     let jni = JNI
         .get()
         .ok_or_else(|| anyhow!("JNI not initialized, VpnBridge.init() must be called first"))?;

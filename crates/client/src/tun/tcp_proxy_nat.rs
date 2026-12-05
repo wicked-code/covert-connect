@@ -144,7 +144,7 @@ impl TcpProxyNat {
                         let endpoint = format!("{host}:{}", dst_addr.port());
 
                         match router
-                            .start_tunnel(stream, DataProtocol::Tcp, &endpoint, session.src_addr)
+                            .start_tunnel(stream, DataProtocol::Tcp, &endpoint, session.src_addr, dst_addr)
                             .await
                         {
                             Ok(Some((stream, cancel_handle))) => {

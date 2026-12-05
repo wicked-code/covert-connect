@@ -161,7 +161,10 @@ impl UdpNat {
                 } else {
                     DataProtocol::Udp
                 };
-                match router.start_tunnel(stream, data_protocol, &endpoint, src_addr).await {
+                match router
+                    .start_tunnel(stream, data_protocol, &endpoint, src_addr, dst_addr)
+                    .await
+                {
                     Ok(Some((stream, cancel_handle))) => {
                         let use_dst_addr = match self_clone.egress.lookup_host(&host).await {
                             Ok(Some(ip)) => SocketAddr::new(ip, dst_addr.port()),

@@ -6,7 +6,8 @@ use anyhow::Result;
 
 use crate::{DefaultIf, NoInterfaceFoundError};
 
-pub use vpn_bridge::{app_dir, close_tun, has_vpn_consent, init_jni, open_tun, protect_socket};
+pub use jni;
+pub use vpn_bridge::{app_dir, close_tun, has_vpn_consent, init_jni, open_tun, protect_socket, with_bridge};
 
 /// Egress sockets are protected from the VPN rather than bound to an interface,
 /// so only the DNS servers of the network underneath the VPN are reported.

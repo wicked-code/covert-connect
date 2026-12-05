@@ -1,12 +1,18 @@
 package com.wicked_code.covert_connect
 
 import android.content.Context
+import android.net.ConnectivityManager
 import android.net.VpnService
+import android.os.Process
+import android.system.OsConstants
 import android.util.Log
 import androidx.annotation.Keep
+import java.net.InetAddress
+import java.net.InetSocketAddress
 
 /**
- * JNI bridge with Rust: Rust calls the @JvmStatic methods (crates/sys-net/src/android/vpn_bridge.rs),
+ * JNI bridge with Rust: Rust calls the @JvmStatic methods (crates/sys-net/src/android/vpn_bridge.rs,
+ * connectionOwner from crates/sys-process/src/android.rs),
  * the external methods are implemented in Rust (flutter/covert_connect_ui/rust/src/android.rs).
  * Method names and signatures must match the Rust side.
  */
@@ -37,6 +43,22 @@ object VpnBridge {
     /** DNS servers of the network underneath the VPN joined with ',', or null when there is no network. */
     @JvmStatic
     fun dnsServers(): String? = UnderlyingNetwork.dnsServers?.joinToString(",")
+
+    /**
+     * Package name of the app that owns the connection, "uid N" when the package isn't visible to us,
+     * or null when no owner is found. Works only for connections inside our VPN.
+     */
+    @JvmStatic
+    fun connectionOwner(tcp: Boolean, localIp: String, localPort: Int, remoteIp: String, remotePort: Int): String? {
+        val connectivity = context().getSystemService(ConnectivityManager::class.java)
+        val uid = connectivity.getConnectionOwnerUid(
+            if (tcp) OsConstants.IPPROTO_TCP else OsConstants.IPPROTO_UDP,
+            InetSocketAddress(InetAddress.getByName(localIp), localPort),
+            InetSocketAddress(InetAddress.getByName(remoteIp), remotePort),
+        )
+        if (uid == Process.INVALID_UID) return null
+        return context().packageManager.getPackagesForUid(uid)?.firstOrNull() ?: "uid $uid"
+    }
 
     @JvmStatic
     fun protect(fd: Int): Boolean {

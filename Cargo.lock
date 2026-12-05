@@ -5000,6 +5000,7 @@ dependencies = [
  "anyhow",
  "libc",
  "netstat2",
+ "sys-net",
  "tracing",
  "windows 0.62.2",
 ]

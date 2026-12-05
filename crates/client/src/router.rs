@@ -8,7 +8,7 @@ use std::{
         atomic::{AtomicBool, AtomicU64, Ordering},
     },
 };
-use sys_process::{Protocol, process_path_by_local_addr};
+use sys_process::{Protocol, process_path_by_connection};
 use tokio::{
     io::{AsyncRead, AsyncWriteExt},
     time::Duration,
@@ -102,6 +102,7 @@ impl Router {
         data_protocol: DataProtocol,
         target_host: &str,
         client_addr: SocketAddr,
+        target_addr: SocketAddr,
     ) -> Result<Option<(impl AsyncWriteExt + Unpin + AsyncRead, CancellableTaskHandle)>> {
         let mut rng = StdRng::try_from_rng(&mut SysRng).unwrap();
 
@@ -110,7 +111,7 @@ impl Router {
             DataProtocol::Udp => (String::from("(UDP)"), Protocol::UDP),
             DataProtocol::Icmp => (String::from("(ICMP)"), Protocol::UDP),
         };
-        let (process_name, process_path) = match process_path_by_local_addr(client_addr, search_protocol) {
+        let (process_name, process_path) = match process_path_by_connection(client_addr, target_addr, search_protocol) {
             Ok(process_path) => (
                 Path::new(&process_path)
                     .file_name()
