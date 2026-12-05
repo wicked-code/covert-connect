@@ -65,7 +65,7 @@ class _AddEditServerPageState extends State<AddEditServerPage> {
 
       final protocol = await di<RouterServiceBase>().getServerProtocol(host, key);
       if (currentRequestGeneration != _protocolRequestGeneration) return;
-      
+
       _protocol = protocol;
     } catch (e) {
       final errMsg = exceptionToString(e);
@@ -210,51 +210,53 @@ class _AddEditServerPageState extends State<AddEditServerPage> {
 
     final protocolWidget = _Expandable(caption: "Protocol Settings", body: buildProtocolData());
     return Scaffold(
-      body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Column(
-          spacing: 12,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Text(
-                server == null ? "Add new server" : "Edit server",
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  color: theme.textTheme.bodyLarge?.color?.withValues(alpha: 0.9),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Column(
+            spacing: 12,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Text(
+                  server == null ? "Add new server" : "Edit server",
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: theme.textTheme.bodyLarge?.color?.withValues(alpha: 0.9),
+                  ),
                 ),
               ),
-            ),
-            _Input(caption: "Host", controller: _hostController, error: _hostError, onChanged: _onChangedConnection),
-            _Input(
-              caption: "Access Key",
-              controller: _keyController,
-              error: _keyError,
-              borderColor: _protocol != null ? Colors.greenAccent.withValues(alpha: 0.7) : null,
-              onChanged: _onChangedConnection,
-            ),
-            _Input(caption: "Name", controller: _nameController),
-            if (!_waitingProtocol) protocolWidget,
-            if (_waitingProtocol)
-              Shimmer.fromColors(
-                enabled: _waitingProtocol,
-                baseColor: theme.colorScheme.onSurface.withValues(alpha: dark ? 0.3 : 0.7),
-                highlightColor: dark ? theme.colorScheme.onSurface : Colors.white,
-                child: protocolWidget,
+              _Input(caption: "Host", controller: _hostController, error: _hostError, onChanged: _onChangedConnection),
+              _Input(
+                caption: "Access Key",
+                controller: _keyController,
+                error: _keyError,
+                borderColor: _protocol != null ? Colors.greenAccent.withValues(alpha: 0.7) : null,
+                onChanged: _onChangedConnection,
               ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Button(label: "Cancel", onTap: _back),
-                Row(
-                  spacing: 8,
-                  children: [
-                    if (server != null) Button(label: "Delete", onTap: _delete),
-                    Button(label: "Save", onTap: _protocol != null ? _save : null, primary: true),
-                  ],
+              _Input(caption: "Name", controller: _nameController),
+              if (!_waitingProtocol) protocolWidget,
+              if (_waitingProtocol)
+                Shimmer.fromColors(
+                  enabled: _waitingProtocol,
+                  baseColor: theme.colorScheme.onSurface.withValues(alpha: dark ? 0.3 : 0.7),
+                  highlightColor: dark ? theme.colorScheme.onSurface : Colors.white,
+                  child: protocolWidget,
                 ),
-              ],
-            ),
-          ],
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Button(label: "Cancel", onTap: _back),
+                  Row(
+                    spacing: 8,
+                    children: [
+                      if (server != null) Button(label: "Delete", onTap: _delete),
+                      Button(label: "Save", onTap: _protocol != null ? _save : null, primary: true),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
