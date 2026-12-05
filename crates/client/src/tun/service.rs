@@ -172,7 +172,7 @@ impl TunService {
         router: Arc<Router>,
         on_started: impl FnOnce() + Send + 'static,
     ) -> Result<()> {
-        let (if_addr_v4, if_addr_v6, writer) = self.init_tun().await?;
+        let (if_addr_v4, if_addr_v6, writer) = self.init_tun(&router).await?;
 
         self.tcp_proxy_nat_v4.start().await?;
         self.tcp_proxy_nat_v6.start().await?;
@@ -231,7 +231,8 @@ impl TunService {
             .await
     }
 
-    async fn init_tun(self: &Arc<Self>) -> Result<(Ipv4Addr, Ipv6Addr, DeviceWriter)> {
+    #[cfg_attr(not(target_os = "android"), allow(unused_variables))]
+    async fn init_tun(self: &Arc<Self>, router: &Router) -> Result<(Ipv4Addr, Ipv6Addr, DeviceWriter)> {
         let address_v4 = find_if_address()?;
         let gateaway_v4 = Ipv4Addr::from(u32::from(address_v4) + 1);
 
@@ -248,8 +249,9 @@ impl TunService {
             // TUN is created and configured by VpnService, we only take ownership of the fd.
             // Apps can't bind port 53, so the OS gets a DNS address inside the TUN subnet, see `redirect_dns_v4`
             let dns_v4 = Ipv4Addr::from(u32::from(address_v4) + 2);
+            let apps = router.vpn_apps();
             let fd = tokio::task::spawn_blocking(move || {
-                sys_net::open_tun(address_v4, TUN_PREFIX_V4, dns_v4, TUN_MTU)
+                sys_net::open_tun(address_v4, TUN_PREFIX_V4, dns_v4, TUN_MTU, apps.as_deref())
             })
             .await??;
             config.raw_fd(fd);

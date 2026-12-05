@@ -164,17 +164,13 @@ class _ProcessPageState extends State<ProcessPage> {
                 controller: _inputController,
                 onChanged: _inputChanged,
                 icon: _inputValue.isNotEmpty
-                    ? SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: AppIconButton(
-                          asset: "assets/icons/delete.svg",
-                          assetColor: Colors.redAccent,
-                          onPressed: () => setState(() {
-                            _inputController.clear();
-                            _filterApps("");
-                          }),
-                        ),
+                    ? AppIconButton(
+                        asset: "assets/icons/delete.svg",
+                        assetColor: Colors.redAccent,
+                        onPressed: () => setState(() {
+                          _inputController.clear();
+                          _filterApps("");
+                        }),
                       )
                     : null,
               ),

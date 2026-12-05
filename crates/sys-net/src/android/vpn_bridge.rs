@@ -7,7 +7,7 @@
 use anyhow::{Result, anyhow, bail};
 use jni::{
     JNIEnv, JavaVM, NativeMethod,
-    objects::{GlobalRef, JClass, JString, JValue},
+    objects::{GlobalRef, JClass, JObject, JString, JValue},
 };
 use std::{
     io,
@@ -61,20 +61,26 @@ pub fn protect_socket<S: AsFd>(socket: &S) -> io::Result<()> {
 }
 
 /// Establishes the VPN interface and returns its fd, the caller takes ownership.
+/// `apps` are the packages allowed into the VPN, `None` = all apps.
 /// Blocks while the VPN service starts, so don't call it on an async executor thread.
-pub fn open_tun(address: Ipv4Addr, prefix: u8, dns: Ipv4Addr, mtu: u16) -> Result<RawFd> {
+pub fn open_tun(address: Ipv4Addr, prefix: u8, dns: Ipv4Addr, mtu: u16, apps: Option<&[String]>) -> Result<RawFd> {
     let fd = with_bridge(|env, class| {
         let address = env.new_string(address.to_string())?;
         let dns = env.new_string(dns.to_string())?;
+        let apps = match apps {
+            Some(apps) => JObject::from(env.new_string(apps.join(","))?),
+            None => JObject::null(),
+        };
         env.call_static_method(
             class,
             "openTun",
-            "(Ljava/lang/String;ILjava/lang/String;I)I",
+            "(Ljava/lang/String;ILjava/lang/String;ILjava/lang/String;)I",
             &[
                 JValue::Object(&address),
                 JValue::Int(prefix.into()),
                 JValue::Object(&dns),
                 JValue::Int(mtu.into()),
+                JValue::Object(&apps),
             ],
         )?
         .i()

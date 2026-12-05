@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
 import android.net.VpnService
@@ -43,15 +44,24 @@ class CovertVpnService : VpnService() {
         super.onDestroy()
     }
 
-    fun establishTun(address: String, prefix: Int, dns: String, mtu: Int): Int {
-        val tun = Builder()
+    /** [apps] are the packages allowed into the VPN, null = all apps. */
+    fun establishTun(address: String, prefix: Int, dns: String, mtu: Int, apps: List<String>?): Int {
+        val builder = Builder()
             .setSession(SESSION_NAME)
             .addAddress(address, prefix)
             .addRoute("0.0.0.0", 0)
             .addDnsServer(dns)
             .setMtu(mtu)
             .setBlocking(false)
-            .establish() ?: throw IllegalStateException("VPN is not prepared")
+        // our app always stays inside the VPN: that's the tested setup for the DNS server and NAT listeners on the TUN address
+        apps?.plus(packageName)?.toSet()?.forEach { app ->
+            try {
+                builder.addAllowedApplication(app)
+            } catch (e: PackageManager.NameNotFoundException) {
+                Log.w(TAG, "app $app is not installed, skipped")
+            }
+        }
+        val tun = builder.establish() ?: throw IllegalStateException("VPN is not prepared")
         return tun.detachFd()
     }
 

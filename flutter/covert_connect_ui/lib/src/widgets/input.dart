@@ -1,4 +1,5 @@
 import 'package:covert_connect/src/utils/color_utils.dart';
+import 'package:covert_connect/src/utils/utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -68,45 +69,56 @@ class _InputState extends State<Input> {
       borderColor = Colors.redAccent.withValues(alpha: 0.67);
     }
 
-    return MouseRegion(
-      onEnter: (_) => setState(() => _isHover = true),
-      onExit: (_) => setState(() => _isHover = false),
-      child: Container(
-        padding: widget.padding ?? EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        decoration: BoxDecoration(
-          color: background,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: borderColor, width: 1),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: TextField(
-                focusNode: _focusNode,
-                textAlign: widget.textAlign ?? TextAlign.start,
-                keyboardType: widget.keyboardType,
-                inputFormatters: widget.keyboardType == TextInputType.number
-                    ? [FilteringTextInputFormatter.digitsOnly]
-                    : null,
-                onChanged: widget.onChanged,
-                controller: widget.controller,
-                minLines: 1,
-                maxLines: 1,
-                cursorHeight: textStyle != null ? textStyle.fontSize! * 1.3 : null,
-                cursorWidth: 1,
-                style: textStyle,
-                decoration: InputDecoration(
-                  hintText: widget.hint,
-                  hintStyle: textStyle?.copyWith(color: textStyle.color?.withValues(alpha: 0.37)),
-                  border: InputBorder.none,
-                  isCollapsed: true,
-                ),
+    Widget body = Container(
+      padding: widget.padding ?? EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: borderColor, width: 1),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              focusNode: _focusNode,
+              textAlign: widget.textAlign ?? TextAlign.start,
+              keyboardType: widget.keyboardType,
+              inputFormatters: widget.keyboardType == TextInputType.number
+                  ? [FilteringTextInputFormatter.digitsOnly]
+                  : null,
+              onChanged: widget.onChanged,
+              controller: widget.controller,
+              minLines: 1,
+              maxLines: 1,
+              cursorHeight: textStyle != null ? textStyle.fontSize! * 1.3 : null,
+              cursorWidth: 1,
+              style: textStyle,
+              decoration: InputDecoration(
+                hintText: widget.hint,
+                hintStyle: textStyle?.copyWith(color: textStyle.color?.withValues(alpha: 0.37)),
+                border: InputBorder.none,
+                isCollapsed: true,
               ),
             ),
-            if (widget.icon != null) widget.icon!,
-          ],
-        ),
+          ),
+          if (widget.icon != null && isDesktop) SizedBox(height: 20, width: 20, child: widget.icon!),
+        ],
       ),
     );
+
+    if (isDesktop) {
+      return MouseRegion(
+        onEnter: (_) => setState(() => _isHover = true),
+        onExit: (_) => setState(() => _isHover = false),
+        child: body,
+      );
+    } else {
+      return Stack(
+        children: [
+          body,
+          if (widget.icon != null) Positioned(right: 0, top: 0, bottom: 0, child: SizedBox(width: 40, child: widget.icon!)),
+        ],
+      );
+    }
   }
 }

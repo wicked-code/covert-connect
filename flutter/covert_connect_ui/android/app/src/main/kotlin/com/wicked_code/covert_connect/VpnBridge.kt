@@ -67,13 +67,17 @@ object VpnBridge {
         return service.protect(fd)
     }
 
-    /** Establishes the VPN interface and returns its fd, the caller takes ownership. */
+    /**
+     * Establishes the VPN interface and returns its fd, the caller takes ownership.
+     * [apps] are the packages allowed into the VPN joined with ',', null = all apps.
+     */
     @JvmStatic
-    fun openTun(address: String, prefix: Int, dns: String, mtu: Int): Int {
+    fun openTun(address: String, prefix: Int, dns: String, mtu: Int, apps: String?): Int {
         check(hasConsent()) { "VPN permission is not granted" }
+        val allowed = apps?.split(',')?.filter { it.isNotEmpty() }
         val service = CovertVpnService.start(context(), SERVICE_START_TIMEOUT_MS)
-        val fd = service.establishTun(address, prefix, dns, mtu)
-        Log.i(TAG, "VPN established: $address/$prefix, dns $dns, mtu $mtu, fd $fd")
+        val fd = service.establishTun(address, prefix, dns, mtu, allowed)
+        Log.i(TAG, "VPN established: $address/$prefix, dns $dns, mtu $mtu, fd $fd, apps ${allowed ?: "all"}")
         return fd
     }
 

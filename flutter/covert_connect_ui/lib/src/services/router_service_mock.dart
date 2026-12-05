@@ -168,6 +168,13 @@ class RouterServiceMock implements RouterServiceBase {
   }
 
   @override
+  Future<void> setApps(List<String> apps, String serverHost) async {
+    for (final app in apps) {
+      await setApp(app, serverHost);
+    }
+  }
+
+  @override
   Future<void> removeApp(String app) async {
     apps.remove(app);
     for (final srv in servers) {

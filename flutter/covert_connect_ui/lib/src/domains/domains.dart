@@ -192,17 +192,13 @@ class _DomainsPageState extends State<DomainsPage> {
                       onChanged: _inputChanged,
                       error: inputIsNotEmpty && _urlShowError,
                       icon: _inputValue.isNotEmpty
-                          ? SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: AppIconButton(
-                                asset: "assets/icons/delete.svg",
-                                assetColor: Colors.redAccent,
-                                onPressed: () => setState(() {
-                                  _inputController.clear();
-                                  _filterDomains("");
-                                }),
-                              ),
+                          ? AppIconButton(
+                              asset: "assets/icons/delete.svg",
+                              assetColor: Colors.redAccent,
+                              onPressed: () => setState(() {
+                                _inputController.clear();
+                                _filterDomains("");
+                              }),
                             )
                           : null,
                     ),
@@ -218,6 +214,7 @@ class _DomainsPageState extends State<DomainsPage> {
                 onDeleteRoute: _deleteDomain,
                 onEditRoute: _editDomain,
                 decodeValue: (value) => value.decodePunycode(),
+                emptyServerLabel: "direct",
               ),
             ),
           ],

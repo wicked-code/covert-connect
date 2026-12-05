@@ -39,15 +39,32 @@ class RouterServiceImpl implements RouterServiceBase {
 
   @override
   Future<void> setState(ClientState state) async {
-    if (Platform.isAndroid && state != ClientState.off && !await AndroidVpn.prepare()) {
-      return; // VPN permission denied, keep the current state
+    if (Platform.isAndroid && state != ClientState.off) {
+      if (!await AndroidVpn.prepare()) {
+        return; // VPN permission denied, keep the current state
+      }
+      // Android needs to restart VPN whenever the VPN app list changes
+      // If the VPN is running and the desired state changes, restart the VPN to apply the new app list
+      final current = await router.getState();
+      if (current != ClientState.off && current != state) {
+        await router.setState(state: ClientState.off);
+      }
     }
     await router.setState(state: state);
   }
 
+  Future<void> _changeVpnApps(Future<void> Function() change) async {
+    final state = Platform.isAndroid ? await router.getState() : ClientState.off;
+    await change();
+    if (state != ClientState.off) {
+      await router.setState(state: ClientState.off);
+      await router.setState(state: state);
+    }
+  }
+
   @override
   Future<void> setServerEnabled(String host, bool value) async {
-    await router.setServerEnabled(host: host, value: value);
+    await _changeVpnApps(() => router.setServerEnabled(host: host, value: value));
   }
 
   @override
@@ -77,12 +94,21 @@ class RouterServiceImpl implements RouterServiceBase {
 
   @override
   Future<void> setApp(String app, String serverHost) async {
-    await router.setApp(app: app, serverHost: serverHost);
+    await _changeVpnApps(() => router.setApp(app: app, serverHost: serverHost));
+  }
+
+  @override
+  Future<void> setApps(List<String> apps, String serverHost) async {
+    await _changeVpnApps(() async {
+      for (final app in apps) {
+        await router.setApp(app: app, serverHost: serverHost);
+      }
+    });
   }
 
   @override
   Future<void> removeApp(String app) async {
-    await router.removeApp(app: app);
+    await _changeVpnApps(() => router.removeApp(app: app));
   }
 
   @override

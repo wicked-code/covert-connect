@@ -65,6 +65,17 @@ impl Router {
         self.table.store(new_table);
     }
 
+    /// Apps allowed into the VPN, `None` = all apps (All mode).
+    #[cfg(target_os = "android")]
+    pub fn vpn_apps(&self) -> Option<Vec<String>> {
+        let apps = self.table.load().apps();
+        if self.no_direct.load(Ordering::Relaxed) || apps.is_empty() {
+            None
+        } else {
+            Some(apps)
+        }
+    }
+
     pub async fn get_server_protocol(&self, host: &str, key: &str) -> Result<ProtocolConfig> {
         let conn_cfg = ServerConnectInfo::new(host, key, &self.egress).await?;
 
@@ -194,6 +205,13 @@ impl Router {
     ) -> Option<Arc<ServerContext>> {
         let table = self.table.load();
         let mut route = table.servers_by_process(process_name);
+
+        // Android: app list is applied on start VPN
+        // only apply app routing if specific server selected for app
+        #[cfg(target_os = "android")]
+        if let RouteResult::Direct = route {
+            route = RouteResult::NoRoute;
+        }
 
         if let RouteResult::NoRoute = route {
             // prepare domain filter

@@ -20,6 +20,7 @@ abstract class RouterServiceBase {
   Future<void> removeDomain(String domain);
   Future<bool> checkDomain(String domain);
   Future<void> setApp(String app, String serverHost);
+  Future<void> setApps(List<String> apps, String serverHost);
   Future<void> removeApp(String app);
   Future<void> addServer(ServerConfig newConfig);
   Future<void> updateServer(String origHost, ServerConfig newConfig);

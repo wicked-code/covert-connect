@@ -1,6 +1,7 @@
 import 'package:covert_connect/di.dart';
 import 'package:covert_connect/src/rust/api/service.dart';
 import 'package:covert_connect/src/services/router_service.dart';
+import 'package:covert_connect/src/utils/utils.dart';
 import 'package:covert_connect/src/widgets/app_dialog.dart';
 import 'package:covert_connect/src/widgets/button.dart';
 import 'package:covert_connect/src/widgets/hover.dart';
@@ -9,7 +10,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 const int kSamplesCount = 3;
 const int kDelayBetweenSamplesMs = 100;
-const String kDirectHost = "Direct";
+final String kDefaultHost = isDesktop ? "Direct" : "Any";
 
 class AddAppDialog extends StatefulWidget {
   const AddAppDialog({super.key, required this.app, required this.servers, this.selectedServer});
@@ -35,11 +36,11 @@ class AddAppDialog extends StatefulWidget {
 class _AddAppDialogState extends State<AddAppDialog> {
   List<ServerInfo> get servers => widget.servers;
 
-  String _selected = kDirectHost;
+  String _selected = kDefaultHost;
 
   void _selectServer() async {
     if (_selected != widget.selectedServer) {
-      await di<RouterServiceBase>().setApp(widget.app, _selected == kDirectHost ? "" : _selected);
+      await di<RouterServiceBase>().setApp(widget.app, _selected == kDefaultHost ? "" : _selected);
       if (mounted) {
         Navigator.of(context).pop(true);
       }
@@ -48,7 +49,7 @@ class _AddAppDialogState extends State<AddAppDialog> {
 
   @override
   void initState() {
-    _selected = widget.selectedServer?.isNotEmpty == true ? widget.selectedServer! : kDirectHost;
+    _selected = widget.selectedServer?.isNotEmpty == true ? widget.selectedServer! : kDefaultHost;
     super.initState();
   }
 
@@ -86,9 +87,9 @@ class _AddAppDialogState extends State<AddAppDialog> {
             shrinkWrap: true,
             children: [
               _Server(
-                host: kDirectHost,
-                selected: _selected == kDirectHost,
-                onSelect: () => setState(() => _selected = kDirectHost),
+                host: kDefaultHost,
+                selected: _selected == kDefaultHost,
+                onSelect: () => setState(() => _selected = kDefaultHost),
               ),
               ...servers.map(
                 (server) => _Server(

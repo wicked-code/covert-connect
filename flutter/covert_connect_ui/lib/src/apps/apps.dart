@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:covert_connect/di.dart';
 import 'package:covert_connect/src/apps/add_app.dart';
+import 'package:covert_connect/src/apps/apps_android.dart';
 import 'package:covert_connect/src/apps/processes.dart';
 import 'package:covert_connect/src/utils/router.dart';
 import 'package:covert_connect/src/widgets/route_list.dart';
@@ -126,6 +127,14 @@ class _AppsPageState extends State<AppsPage> {
     }
   }
 
+  void _addAndroidApp() async {
+    final packages = await context.cupertinoGoTo<List<String>?>(AppsAndroidPage());
+    if (packages != null) {
+      await di<RouterServiceBase>().setApps(packages, "");
+      await _loadApps();
+    }
+  }
+
   void _updateIfMounted() {
     if (mounted) setState(() {});
   }
@@ -152,46 +161,45 @@ class _AppsPageState extends State<AppsPage> {
         child: Column(
           spacing: 8,
           children: [
-            Row(
-              spacing: 2,
-              children: [
-                Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(vertical: 4),
-                    child: Input(
-                      hint: "Enter app name...",
-                      keyboardType: TextInputType.url,
-                      controller: _inputController,
-                      onChanged: _inputChanged,
-                      icon: _inputValue.isNotEmpty
-                          ? SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: AppIconButton(
+            if (isDesktop)
+              Row(
+                spacing: 2,
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: 4),
+                      child: Input(
+                        hint: "Enter app name...",
+                        keyboardType: TextInputType.url,
+                        controller: _inputController,
+                        onChanged: _inputChanged,
+                        icon: _inputValue.isNotEmpty
+                            ? AppIconButton(
                                 asset: "assets/icons/delete.svg",
                                 assetColor: Colors.redAccent,
                                 onPressed: () => setState(() {
                                   _inputController.clear();
                                   _filterApps("");
                                 }),
-                              ),
-                            )
-                          : null,
+                              )
+                            : null,
+                      ),
                     ),
                   ),
-                ),
-                SizedBox(width: 2),
-                AppIconButton(asset: "assets/icons/plus.svg", onPressed: inputIsNotEmpty ? _addApp : null),
-                AppIconButton(asset: "assets/icons/open-file.svg", onPressed: _selectExecutable),
-                AppIconButton(asset: "assets/icons/bullet-list.svg", onPressed: _selectProcess),
-              ],
-            ),
+                  SizedBox(width: 2),
+                  AppIconButton(asset: "assets/icons/plus.svg", onPressed: inputIsNotEmpty ? _addApp : null),
+                  AppIconButton(asset: "assets/icons/open-file.svg", onPressed: _selectExecutable),
+                  AppIconButton(asset: "assets/icons/bullet-list.svg", onPressed: _selectProcess),
+                ],
+              ),
             Flexible(
               child: RouteList(
                 routeName: "Application",
                 routes: _filtered,
                 onDeleteRoute: _deleteApp,
                 onEditRoute: _editApp,
+                onAddRoute: isDesktop ? null : _addAndroidApp,
+                emptyServerLabel: isDesktop ? "direct" : "any",
               ),
             ),
           ],

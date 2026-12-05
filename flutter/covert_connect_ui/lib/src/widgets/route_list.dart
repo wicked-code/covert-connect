@@ -20,6 +20,8 @@ class RouteList extends StatefulWidget {
     required this.routes,
     required this.onDeleteRoute,
     required this.onEditRoute,
+    required this.emptyServerLabel,
+    this.onAddRoute,
     this.decodeValue,
   });
 
@@ -27,6 +29,8 @@ class RouteList extends StatefulWidget {
   final List<RouteInfo> routes;
   final ValueChanged<RouteInfo> onDeleteRoute;
   final ValueChanged<RouteInfo> onEditRoute;
+  final VoidCallback? onAddRoute;
+  final String emptyServerLabel;
   final String Function(String)? decodeValue;
 
   @override
@@ -96,7 +100,15 @@ class _RouteListState extends State<RouteList> {
                     ),
                   ),
                   Expanded(child: Text("Server", style: headerTextStyle)),
-                  Container(width: actionColumnWidth),
+                  SizedBox(
+                    width: actionColumnWidth,
+                    child: widget.onAddRoute != null
+                        ? AppIconButton(
+                            asset: "assets/icons/plus.svg",
+                            onPressed: widget.onAddRoute,
+                          )
+                        : null,
+                  ),
                 ],
               ),
             ),
@@ -142,7 +154,7 @@ class _RouteListState extends State<RouteList> {
                                   children: [
                                     Expanded(
                                       child: TextWithTooltip(
-                                        info.server.isNotEmpty ? info.server : "direct",
+                                        info.server.isNotEmpty ? info.server : widget.emptyServerLabel,
                                         style: cellTextStyle,
                                       ),
                                     ),

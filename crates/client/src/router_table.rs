@@ -98,13 +98,20 @@ impl RouterTable {
     pub fn servers_by_domain(&self, domain: &str) -> RouteResult {
         match self.domains.get(domain) {
             Some(Some(servers)) => RouteResult::Servers(servers.clone()),
-            Some(None) => RouteResult::Direct, // direct domain, no server
+            Some(None) => RouteResult::Direct, // direct app, no server
             None => RouteResult::NoRoute,
         }
     }
 
     pub fn servers(&self) -> Vec<Arc<ServerContext>> {
         self.servers.clone()
+    }
+
+    #[cfg(target_os = "android")]
+    pub fn apps(&self) -> Vec<String> {
+        let mut apps: Vec<String> = self.apps.keys().cloned().collect();
+        apps.sort();
+        apps
     }
 
     pub fn server_by_host(&self, host: &str) -> Option<Arc<ServerContext>> {
