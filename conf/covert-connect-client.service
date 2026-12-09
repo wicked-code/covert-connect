@@ -1,0 +1,15 @@
+[Unit]
+Description=covert-connect client
+After=network-online.target systemd-resolved.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+Restart=always
+RestartSec=5
+LimitNOFILE=32768
+WorkingDirectory=/etc/covert-connect
+ExecStart=/usr/local/bin/cc-client --config /etc/covert-connect/client.toml start
+
+[Install]
+WantedBy=multi-user.target

@@ -199,8 +199,11 @@ if grep -Eq "^[[:space:]]*ssl_certificate[[:space:]]" "$NGINX_DEFAULT_CONF"; the
 	exit 0
 fi
 
-# Ask for domain name
-read -rp "Enter your domain name for SSL setup (leave blank to skip): " DOMAIN || true
+# Ask for domain name (setup-server.sh passes it in CC_DOMAIN)
+DOMAIN="${CC_DOMAIN:-}"
+if [ -z "$DOMAIN" ]; then
+	read -rp "Enter your domain name for SSL setup (leave blank to skip): " DOMAIN || true
+fi
 if [ -z "$DOMAIN" ]; then
 	echo "No domain provided. Skipping SSL setup."
 	exit 0

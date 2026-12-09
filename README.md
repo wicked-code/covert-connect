@@ -5,6 +5,16 @@
 
 For now is just a pet project...
 
+## Server setup
+
+On a fresh VPS clone the repository and run as root:
+
+- `scripts/setup-server.sh` sets up a server: build tools + Rust, `cc-server` with a new key, systemd service, network tweaks and optional nginx + HTTPS (Let's Encrypt). It prints the `cc://` URI for the client at the end.
+- `scripts/setup-client.sh` sets up `cc-client` as the `covert-connect-client` service on Linux: asks for the server URI (or host and key) and the mode (`all` or `smart`). On a host that accepts inbound connections (ssh, web) answer yes to keep their replies out of the tunnel: `cc-client` routes everything into its tun, so replies would go there too and the connections hang. `reply-routing.sh` (installed as `cc-reply-routing`, runs before the service starts) adds policy rules: packets from the addresses of the default interface use the original default route.
+- `scripts/setup-hop-server.sh` sets up a hop: `client -> this server -> upstream server -> target`. It asks for the upstream server URI (or host and key), runs `setup-server.sh` and `setup-client.sh` (mode `all`, with reply routing). `cc-server` connects from a dedicated address (`egress` in `server.yaml`) and `hop-routing.sh` (installed as `cc-hop-routing`, runs before `cc-server` starts) routes packets from this address only into the `cc-client` tun, if `cc-client` is down they hit an `unreachable` route: client traffic never goes directly. IPv6 targets are refused by `cc-server` (no IPv6 egress address).
+
+All scripts are safe to re-run, e.g. to update after `git pull`.
+
 ## Roadmap
 
 - Add support for mobile devices
