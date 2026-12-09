@@ -290,11 +290,13 @@ impl Client {
         self.info.add_direct_apps(&cfg.direct_apps).await;
         self.info.add_direct_domains(&cfg.direct_domains).await;
 
-        *self.state.write().await = if cfg.servers.is_empty() {
+        let state = if cfg.servers.is_empty() {
             ClientState::Off
         } else {
             cfg.state
         };
+        *self.state.write().await = state;
+        self.router.set_no_direct(state == ClientState::All);
 
         for srv in cfg.servers {
             self.info.add_server(srv, &self.egress).await;

@@ -140,6 +140,9 @@ impl Router {
                 .await
                 .inspect_err(|_| server.state.counter.lock().inc_err())?;
             Ok(None)
+        } else if self.no_direct.load(Ordering::Relaxed) {
+            // All mode must never fall back to direct, e.g. while servers are not resolved yet
+            bail!("no server available for {target_host}, direct connections are not allowed in All mode");
         } else {
             tracing::info!("{} direct connecting to {}{}", process_path, target_host, protocol_str);
             Ok(Some((client, self.cancel_watcher.create_handle())))
