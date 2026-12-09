@@ -84,9 +84,55 @@ enable_ntp() {
 	fi
 }
 
+# The release-prod profile (fat LTO, 1 codegen unit) peaks at ~1.1 GB when linking cc-client,
+# so small VPSes (1 GB) get a temporary swap file for the build. 2 GB VPSes report ~1.9 GB.
+BUILD_MIN_MEM_MB=1800
+BUILD_SWAP=/var/tmp/cc-build.swap
+BUILD_SWAP_MB=2048
+
+# RAM + swap in MiB
+mem_total_mb() {
+	awk '/^(MemTotal|SwapTotal):/ { kb += $2 } END { print int(kb / 1024) }' /proc/meminfo
+}
+
+add_build_swap() {
+	local free_mb
+	free_mb=$(df -Pm "$(dirname "$BUILD_SWAP")" | awk 'NR == 2 { print $4 }')
+	# keep ~2 GB free for the target dir
+	((free_mb > BUILD_SWAP_MB + 2048)) || return 1
+
+	rm -f "$BUILD_SWAP"
+	# dd instead of fallocate: swapon rejects fallocated files on some filesystems
+	if dd if=/dev/zero of="$BUILD_SWAP" bs=1M count="$BUILD_SWAP_MB" status=none &&
+		chmod 600 "$BUILD_SWAP" && mkswap "$BUILD_SWAP" >/dev/null && swapon "$BUILD_SWAP"; then
+		return 0
+	fi
+	rm -f "$BUILD_SWAP"
+	return 1
+}
+
+remove_build_swap() {
+	swapoff "$BUILD_SWAP" 2>/dev/null || true
+	rm -f "$BUILD_SWAP"
+}
+
 # build_and_install <crate>, the crate and the binary have the same name
 build_and_install() {
-	(cd "$REPO_DIR" && cargo build -p "$1" --profile release-prod)
+	(
+		cd "$REPO_DIR" || exit
+		if (($(mem_total_mb) < BUILD_MIN_MEM_MB)); then
+			export CARGO_BUILD_JOBS=1
+			if add_build_swap; then
+				trap remove_build_swap EXIT
+				warn "Low memory: building with 1 job and a temporary ${BUILD_SWAP_MB} MB swap file ($BUILD_SWAP)."
+			else
+				# containers (LXC/OpenVZ) usually can't swapon, trade some speed for memory
+				export CARGO_PROFILE_RELEASE_PROD_LTO=false CARGO_PROFILE_RELEASE_PROD_CODEGEN_UNITS=16
+				warn "Low memory and no swap file possible: building with 1 job and without LTO."
+			fi
+		fi
+		cargo build -p "$1" --profile release-prod
+	)
 	install -m 0755 "$REPO_DIR/target/release-prod/$1" "/usr/local/bin/$1"
 }
 
