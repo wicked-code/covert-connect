@@ -88,7 +88,9 @@ enable_ntp() {
 # so small VPSes (1 GB) get a temporary swap file for the build. 2 GB VPSes report ~1.9 GB.
 BUILD_MIN_MEM_MB=1800
 BUILD_SWAP=/var/tmp/cc-build.swap
-BUILD_SWAP_MB=2048
+BUILD_SWAP_MB=1536
+# free disk space left for the build output after the swap file
+BUILD_DISK_RESERVE_MB=1024
 
 # RAM + swap in MiB
 mem_total_mb() {
@@ -96,19 +98,27 @@ mem_total_mb() {
 }
 
 add_build_swap() {
-	local free_mb
-	free_mb=$(df -Pm "$(dirname "$BUILD_SWAP")" | awk 'NR == 2 { print $4 }')
-	# keep ~2 GB free for the target dir
-	((free_mb > BUILD_SWAP_MB + 2048)) || return 1
+	local dir free_mb
+	dir=$(dirname "$BUILD_SWAP")
+	free_mb=$(df -Pm "$dir" | awk 'NR == 2 { print $4 }')
+	if ((free_mb < BUILD_SWAP_MB + BUILD_DISK_RESERVE_MB)); then
+		warn "Not enough disk space for a swap file: $free_mb MB free in $dir, need $((BUILD_SWAP_MB + BUILD_DISK_RESERVE_MB)) MB."
+		return 1
+	fi
 
 	rm -f "$BUILD_SWAP"
 	# dd instead of fallocate: swapon rejects fallocated files on some filesystems
-	if dd if=/dev/zero of="$BUILD_SWAP" bs=1M count="$BUILD_SWAP_MB" status=none &&
-		chmod 600 "$BUILD_SWAP" && mkswap "$BUILD_SWAP" >/dev/null && swapon "$BUILD_SWAP"; then
-		return 0
+	if ! dd if=/dev/zero of="$BUILD_SWAP" bs=1M count="$BUILD_SWAP_MB" status=none ||
+		! chmod 600 "$BUILD_SWAP" || ! mkswap "$BUILD_SWAP" >/dev/null; then
+		warn "Could not create swap file $BUILD_SWAP."
+		rm -f "$BUILD_SWAP"
+		return 1
 	fi
-	rm -f "$BUILD_SWAP"
-	return 1
+	if ! swapon "$BUILD_SWAP"; then
+		warn "swapon $BUILD_SWAP failed (container VPSes like OpenVZ/LXC don't allow swap: $(systemd-detect-virt 2>/dev/null || echo unknown virtualization))."
+		rm -f "$BUILD_SWAP"
+		return 1
+	fi
 }
 
 remove_build_swap() {
