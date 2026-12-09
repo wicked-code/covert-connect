@@ -2,7 +2,7 @@
 use aws_lc_rs::aead::{AES_256_GCM, Aad, Algorithm, CHACHA20_POLY1305, LessSafeKey, NONCE_LEN, Nonce, UnboundKey};
 use bytes::{BufMut, BytesMut};
 use num_enum::{IntoPrimitive, TryFromPrimitive};
-use rand_core::{CryptoRng, Rng};
+use rand_core::CryptoRng;
 #[cfg(feature = "ring")]
 use ring::aead::{AES_256_GCM, Aad, Algorithm, CHACHA20_POLY1305, LessSafeKey, NONCE_LEN, Nonce, UnboundKey};
 use serde::{Deserialize, Serialize};
@@ -29,14 +29,14 @@ impl CipherType {
     pub fn tag_size(&self) -> usize {
         match self {
             Self::Aes256Gcm => AES_256_GCM.tag_len(),
-            Self::ChaCha20Poly1305 => AES_256_GCM.tag_len(),
+            Self::ChaCha20Poly1305 => CHACHA20_POLY1305.tag_len(),
         }
     }
 
     pub fn key_size(&self) -> usize {
         match self {
             Self::Aes256Gcm => AES_256_GCM.key_len(),
-            Self::ChaCha20Poly1305 => AES_256_GCM.key_len(),
+            Self::ChaCha20Poly1305 => CHACHA20_POLY1305.key_len(),
         }
     }
 }
@@ -51,7 +51,7 @@ impl<C> CipherBase<C>
 where
     C: GetAlgo,
 {
-    pub fn new(key: &[u8], mut rng: impl CryptoRng + Rng) -> Self {
+    pub fn new(key: &[u8], mut rng: impl CryptoRng) -> Self {
         let unbound_key = UnboundKey::new(C::algo(), key).unwrap();
 
         let mut nonce = [0u8; NONCE_LEN];

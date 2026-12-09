@@ -351,8 +351,8 @@ async fn monitor_client() -> Result<()> {
         println!("\x1b[KState: {:?}          ", state);
         let servers = client.get_servers(context::current()).await?;
         for (idx, srv) in servers.iter().enumerate() {
-            print!(
-                "\x1b[K{} ({})\n",
+            println!(
+                "\x1b[K{} ({})",
                 srv.config.host,
                 match &srv.connect_info {
                     Some(info) => info.address.to_string(),

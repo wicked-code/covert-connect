@@ -5,7 +5,7 @@ use blake2::{Blake2b512, Digest};
 use hex_literal::hex;
 use num_enum::{IntoPrimitive, TryFromPrimitive};
 use rand::prelude::*;
-use rand::{SeedableRng, rngs::{StdRng, SysRng}};
+use rand::rngs::SysRng;
 use serde::{Deserialize, Serialize};
 
 #[repr(u8)]
@@ -25,10 +25,9 @@ const PROTOCOL_RESPONSE_SALT: &[u8; KEY_LEN] =
     &hex!("3368714db61844018dbb0cd7214425800c1d87ea9ae6edeb97e5bd5d462c3808");
 
 impl Kdf {
-    // u16 mean 65s+ max, that should be more than enough (default is 10000ms)
     pub fn derive_key_from_timestamp(&self, key: &[u8], timestamp: i64, out: &mut [u8]) -> Result<()> {
         // time just for replay protection
-        // it's some kind of know data thus we don't need a stronger hasher
+        // it's some kind of known data thus we don't need a stronger hasher
         let mut hasher = Blake2b512::new();
         hasher.update(timestamp.to_le_bytes());
         hasher.update(TIME_SALT);
@@ -65,7 +64,7 @@ impl Kdf {
     }
 
     pub fn derive_url_path(key: &str) -> Result<String> {
-        // use Aragon since this used only once per start
+        // use Argon since this used only once per start
         let mut url_path_data = [0u8; KEY_LEN];
         Kdf::Argon2.derive_key(key.as_bytes(), HTTPS_PATH_SALT, &mut url_path_data)?;
 
@@ -82,7 +81,7 @@ impl Kdf {
     }
 
     fn derive_key2(&self, key: &[u8], salt1: &[u8], salt2: &[u8], out: &mut [u8]) -> Result<()> {
-        let mut salt = [0u8; 32];
+        let mut salt = [0u8; KEY_LEN];
         self.derive_key(salt1, salt2, &mut salt)?;
         self.derive_key(key, &salt, out)
     }

@@ -1,17 +1,9 @@
 use super::kdf::Kdf;
 use anyhow::Result;
 use bytes::BytesMut;
-use rand_core::{CryptoRng, Rng};
+use rand_core::CryptoRng;
 
-#[cfg(any(feature = "aws_lc_rs", feature = "ring"))]
-mod ring_like_crypto;
-#[cfg(any(feature = "aws_lc_rs", feature = "ring"))]
-use ring_like_crypto as crypto;
-
-#[cfg(feature = "rust_crypto")]
-mod rustls_crypto;
-#[cfg(feature = "rust_crypto")]
-use rustls_crypto as crypto;
+mod crypto;
 
 pub use crypto::CipherType;
 use crypto::{CipherAes256Gcm, CipherBase, CipherChaCha20Poly1305};
@@ -22,19 +14,17 @@ pub enum Cipher {
 }
 
 impl Cipher {
-    #[allow(clippy::useless_conversion)]
-    pub fn new(cipher: CipherType, key: &[u8], rng: impl CryptoRng + Rng) -> Self {
+    pub fn new(cipher: CipherType, key: &[u8], rng: impl CryptoRng) -> Self {
         match cipher {
-            CipherType::Aes256Gcm => Cipher::Aes256Gcm(CipherBase::new(key, rng).into()),
-            CipherType::ChaCha20Poly1305 => Cipher::ChaCha20Poly1305(CipherBase::new(key, rng).into()),
+            CipherType::Aes256Gcm => Cipher::Aes256Gcm(CipherBase::new(key, rng)),
+            CipherType::ChaCha20Poly1305 => Cipher::ChaCha20Poly1305(CipherBase::new(key, rng)),
         }
     }
 
-    #[allow(clippy::useless_conversion)]
     pub fn new_with_nonce(cipher: CipherType, key: &[u8], nonce: &[u8]) -> Self {
         match cipher {
-            CipherType::Aes256Gcm => Cipher::Aes256Gcm(CipherBase::new_with_nonce(key, nonce).into()),
-            CipherType::ChaCha20Poly1305 => Cipher::ChaCha20Poly1305(CipherBase::new_with_nonce(key, nonce).into()),
+            CipherType::Aes256Gcm => Cipher::Aes256Gcm(CipherBase::new_with_nonce(key, nonce)),
+            CipherType::ChaCha20Poly1305 => Cipher::ChaCha20Poly1305(CipherBase::new_with_nonce(key, nonce)),
         }
     }
 

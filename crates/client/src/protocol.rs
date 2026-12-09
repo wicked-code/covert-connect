@@ -12,7 +12,10 @@ use crypto::{
     stream::EncryptedStream,
 };
 use rand::prelude::*;
-use rand::{SeedableRng, rngs::{StdRng, SysRng}};
+use rand::{
+    SeedableRng,
+    rngs::{StdRng, SysRng},
+};
 use std::{mem, sync::Arc};
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWriteExt},
@@ -179,7 +182,7 @@ pub async fn process_tunnel(
     mut client: impl AsyncWriteExt + Unpin + AsyncRead,
     data_protocol: DataProtocol,
     host: &str,
-    mut rng: impl CryptoRng + Rng,
+    mut rng: impl CryptoRng,
     protocol: &ProtocolConfig,
     state: Arc<ServerState>,
     cancel_handle: CancellableTaskHandle,

@@ -10,7 +10,7 @@ use crypto::{
 };
 use net_packet::MTU_DEFAULT;
 use rand::prelude::*;
-use rand::{SeedableRng, rngs::{StdRng, SysRng}};
+use rand::rngs::SysRng;
 use socket2::{Domain, Protocol, Socket, Type};
 use std::{
     mem,
@@ -26,9 +26,7 @@ use tokio::{
 };
 
 use crate::{
-    config::{AppConfig, Egress},
-    icmp::icmp_transfer,
-    udp::udp_transfer,
+    config::{AppConfig, Egress}, icmp::icmp_transfer, key_cache::derive_key_cached, udp::udp_transfer,
 };
 
 async fn start_tunnel(
@@ -94,36 +92,24 @@ async fn start_tunnel(
 
     let nonce = header.split_to(nonce_size);
     let mut header_key = BytesMut::zeroed(cipher_type.key_size());
-    let timestamp_for_key = connect_time / (cfg.protocol.max_connect_delay as i64);
+    let key_epoch = connect_time / (cfg.protocol.max_connect_delay as i64);
 
-    kdf.derive_key_from_timestamp(key.as_bytes(), timestamp_for_key, &mut header_key)?;
-    let mut header_cipher = Cipher::new_with_nonce(*cipher_type, &header_key, nonce.as_ref());
-
-    let header_copy = header.clone();
-    if !header_cipher.decrypt(&mut header) {
-        // try one more time with timestamp_for_key - 1
-        // it's possible that client sent data in a prev interval
-        kdf.derive_key_from_timestamp(key.as_bytes(), timestamp_for_key - 1, &mut header_key)?;
-        header_cipher = Cipher::new_with_nonce(*cipher_type, &header_key, nonce.as_ref());
-
-        // restore header
-        header = header_copy.clone();
-        if !header_cipher.decrypt(&mut header) {
-            // restore splited data
-            let mut restored_data = nonce;
-            restored_data.extend_from_slice(header_copy.as_ref());
-            restored_data.extend_from_slice(data.as_ref());
-            if try_special_request(restored_data, readed, connect_time, stream, cfg)
-                .await
-                .is_ok()
-            {
-                return Ok(());
-            }
-
-            terminate_slowly(stream, unauth_cooldown).await;
-            anyhow::bail!("decrypt header failed, from {socket_addr}");
+    let Some(mut header_cipher) =
+        decrypt_header(*kdf, *cipher_type, key, key_epoch, &nonce, &mut header, &mut header_key)?
+    else {
+        // restore splited data
+        let mut restored_data = nonce;
+        restored_data.extend_from_slice(&header);
+        restored_data.extend_from_slice(&data);
+        if try_special_request(restored_data, readed, connect_time, stream, cfg)
+            .await
+            .is_ok()
+        {
+            return Ok(());
         }
-    }
+        terminate_slowly(stream, unauth_cooldown).await;
+        anyhow::bail!("decrypt header failed, from {socket_addr}");
+    };
 
     let salt = header.split_to(key_size);
 
@@ -262,6 +248,28 @@ async fn start_tunnel(
     Ok(())
 }
 
+fn decrypt_header(
+    kdf: Kdf,
+    cipher_type: CipherType,
+    key: &str,
+    key_epoch: i64,
+    nonce: &[u8],
+    header: &mut BytesMut,
+    header_key: &mut [u8],
+) -> Result<Option<Cipher>> {
+    let encrypted = header.clone();
+    for offset in [0, -1, 1] {
+        derive_key_cached(kdf, key, key_epoch + offset, header_key)?;
+        let mut cipher = Cipher::new_with_nonce(cipher_type, header_key, nonce);
+        if cipher.decrypt(header) {
+            return Ok(Some(cipher));
+        }
+        // failed decrypt may leave garbage in the buffer
+        header.copy_from_slice(&encrypted);
+    }
+    Ok(None)
+}
+
 pub async fn try_special_request(
     mut data: BytesMut,
     readed: usize,
@@ -274,7 +282,7 @@ pub async fn try_special_request(
     let range = 77..777;
     let kdf = Kdf::Argon2;
     let cipher_type = CipherType::Aes256Gcm;
-    let timestamp_for_key = connect_time / (GET_PROTOCOL_MAX_CONNECT_DELAY as i64);
+    let key_epoch = connect_time / (GET_PROTOCOL_MAX_CONNECT_DELAY as i64);
     let key = &cfg.protocol.key;
 
     let key_size = cipher_type.key_size();
@@ -296,25 +304,12 @@ pub async fn try_special_request(
     let nonce = header.split_to(nonce_size);
     let mut header_key = BytesMut::zeroed(cipher_type.key_size());
 
-    kdf.derive_key_from_timestamp(key.as_bytes(), timestamp_for_key, &mut header_key)?;
-    let mut header_cipher = Cipher::new_with_nonce(cipher_type, &header_key, nonce.as_ref());
-
-    let header_copy = header.clone();
-    if !header_cipher.decrypt(&mut header) {
-        // try one more time with timestamp_for_key - 1
-        // it's possible that client sent data in a prev interval
-        kdf.derive_key_from_timestamp(key.as_bytes(), timestamp_for_key - 1, &mut header_key)?;
-        header_cipher = Cipher::new_with_nonce(cipher_type, &header_key, nonce.as_ref());
-
-        // restore header
-        header = header_copy.clone();
-        if !header_cipher.decrypt(&mut header) {
-            anyhow::bail!("decrypt error");
-        }
+    if decrypt_header(kdf, cipher_type, key, key_epoch, &nonce, &mut header, &mut header_key)?.is_none() {
+        anyhow::bail!("decrypt error");
     }
 
     header.truncate(header.len() - tag_size);
-    header_cipher = Cipher::new_with_nonce(CipherType::ChaCha20Poly1305, &header_key, nonce.as_ref());
+    let mut header_cipher = Cipher::new_with_nonce(CipherType::ChaCha20Poly1305, &header_key, nonce.as_ref());
     if !header_cipher.decrypt(&mut header) {
         anyhow::bail!("decrypt error");
     }

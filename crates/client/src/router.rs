@@ -152,7 +152,7 @@ impl Router {
         data_protocol: DataProtocol,
         target_host: &str,
         server: Arc<ServerContext>,
-        rng: impl CryptoRng + Rng,
+        rng: impl CryptoRng,
     ) -> Result<()> {
         if server.address.to_string() == target_host {
             bail!("target host {} is same as server address, aborting", target_host);
@@ -201,7 +201,7 @@ impl Router {
         &self,
         target_host: &str,
         process_name: &str,
-        mut rng: impl CryptoRng + Rng,
+        mut rng: impl CryptoRng,
     ) -> Option<Arc<ServerContext>> {
         let table = self.table.load();
         let mut route = table.servers_by_process(process_name);
