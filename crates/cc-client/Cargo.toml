@@ -20,6 +20,9 @@ futures.workspace = true
 client.workspace = true
 crypto.workspace = true
 
+sntpc.workspace = true
+sntpc-net-tokio.workspace = true
+
 cfgmatic-paths = "5.0.1"
 url = "2.5.8"
 service-manager = "0.11.0"
@@ -32,8 +35,6 @@ windows = { version = "0.62.2", features = [
 ] }
 windows-service = "0.8.1"
 enable-ansi-support = "0.3.1"
-sntpc = { version = "0.10.1", features = ["std"] }
-sntpc-net-tokio = "1.2.0"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 tikv-jemallocator.workspace = true

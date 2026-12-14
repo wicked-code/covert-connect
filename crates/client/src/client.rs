@@ -21,6 +21,7 @@ use crate::{
     egress::Egress,
     router::Router,
     router_table::RouterTable,
+    time::AppClock,
     tun::service::TunService,
     utils::cancellable_task::CancellableTask,
 };
@@ -186,11 +187,12 @@ impl Client {
         match proxy_state {
             ClientState::Off => {
                 self.tun_service.stop().await;
+                AppClock::stop().await;
                 #[cfg(target_os = "android")]
                 if let Err(err) = sys_net::close_tun() {
                     tracing::error!("stop VPN service error: {:?}", err);
                 }
-                self.router.cancel_all().await;                
+                self.router.cancel_all().await;
                 self.info.clear_stats().await;
             }
             ClientState::Smart => {
@@ -229,6 +231,7 @@ impl Client {
 
             let self_clone = self.clone();
             self.router.reset_cancel();
+            AppClock::start(self.egress.clone()).await;
             let serve = self.tun_service.serve(self.router.clone(), move || {
                 self_clone.working.store(true, Ordering::Relaxed);
             });

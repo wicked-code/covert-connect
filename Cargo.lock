@@ -927,6 +927,8 @@ dependencies = [
  "rand 0.10.2",
  "rustc-hash",
  "serde",
+ "sntpc",
+ "sntpc-net-tokio",
  "socket2",
  "sys-net",
  "sys-process",

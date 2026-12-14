@@ -1,9 +1,9 @@
 use crate::{
-    server_state::ServerState, streams::monitor_stream::MonitorStream, utils::cancel_watcher::CancellableTaskHandle,
+    server_state::ServerState, streams::monitor_stream::MonitorStream, time::AppClock,
+    utils::cancel_watcher::CancellableTaskHandle,
 };
 use anyhow::{Result, bail};
 use bytes::{Buf, BufMut, BytesMut};
-use chrono::Utc;
 use crypto::{
     GET_PROTOCOL_MAX_CONNECT_DELAY, MIN_HOST_LEN,
     cipher::{Cipher, CipherType},
@@ -63,7 +63,7 @@ pub async fn get_server_protocol(
 
     // header cipher
     let mut header_key = BytesMut::zeroed(key_size);
-    let timestamp = Utc::now().timestamp_millis() / (GET_PROTOCOL_MAX_CONNECT_DELAY as i64);
+    let timestamp = AppClock::timestamp_millis() / (GET_PROTOCOL_MAX_CONNECT_DELAY as i64);
     kdf.derive_key_from_timestamp(key.as_bytes(), timestamp, &mut header_key)?;
 
     let mut header_cipher_aes = Cipher::new(CipherType::Aes256Gcm, &header_key, &mut rng);
@@ -224,7 +224,7 @@ pub async fn process_tunnel(
 
     // header cipher
     let mut header_key = BytesMut::zeroed(key_size);
-    let timestamp = Utc::now().timestamp_millis() / (protocol.max_connect_delay as i64);
+    let timestamp = AppClock::timestamp_millis() / (protocol.max_connect_delay as i64);
     kdf.derive_key_from_timestamp(key.as_bytes(), timestamp, &mut header_key)?;
 
     let mut header_cipher = Cipher::new(*cipher_type, &header_key, &mut rng);

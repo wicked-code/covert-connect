@@ -39,6 +39,9 @@ sys-net.workspace = true
 net-packet.workspace = true
 cc-server.workspace = true
 
+sntpc.workspace = true
+sntpc-net-tokio.workspace = true
+
 if-addrs = "0.15.0"
 toml = "1.1.2"
 tun = {version = "0.8.13", features = ["async"]}
