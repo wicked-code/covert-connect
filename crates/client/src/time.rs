@@ -119,8 +119,8 @@ async fn sync(egress: &Egress) {
         (resp.sec() as i64) * 1_000 + subsec_ms + half_roundtrip
     });
     APP_CLOCK_DATA.store(Some(Arc::new(AppClockData {
+        ntp_time,
         clock: Instant::now(),
-        ntp_time: ntp_time,
         sys_time: Utc::now().timestamp_millis(),
     })));
 }
