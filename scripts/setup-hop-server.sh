@@ -18,6 +18,7 @@ SERVER_CONFIG=/etc/covert-connect/server.yaml
 SERVER_DROPIN_DIR=/etc/systemd/system/covert-connect.service.d
 HOP_ROUTING=/usr/local/sbin/cc-hop-routing
 HOP_SRC=$(bash "$SCRIPT_DIR/hop-routing.sh" src)
+RESOLVED_STUB=/run/systemd/resolve/stub-resolv.conf
 
 info "Upstream server (the next hop)"
 ask_server_uri "Upstream server URI or host"
@@ -43,11 +44,22 @@ egress:
 EOF
 fi
 install -m 0755 "$SCRIPT_DIR/hop-routing.sh" "$HOP_ROUTING"
+# the drop-in below needs the resolved stub
+ensure_resolved
 mkdir -p "$SERVER_DROPIN_DIR"
 cat >"$SERVER_DROPIN_DIR/hop.conf" <<EOF
 # setup-hop-server.sh: cc-server connects from $HOP_SRC, routed only into the cc-client tunnel
+[Unit]
+Wants=systemd-resolved.service
+After=systemd-resolved.service
+
 [Service]
 ExecStartPre=$HOP_ROUTING up
+# cc-server resolves through systemd-resolved, it sends all names to cc-client's DNS on its tun:
+# instant local answers and the upstream server resolves the real names. With the host's
+# resolv.conf every lookup goes through the tunnel, and its nameservers may be unreachable
+# there (e.g. a provider DNS inside cc-client's 198.18.0.0/15), each such one costs a timeout.
+BindReadOnlyPaths=$RESOLVED_STUB:/etc/resolv.conf
 EOF
 systemctl daemon-reload
 systemctl restart covert-connect

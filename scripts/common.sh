@@ -64,6 +64,15 @@ ensure_build_tools() {
 	fi
 }
 
+# cc-client sets the tun DNS with resolvectl
+ensure_resolved() {
+	if ! command -v resolvectl >/dev/null 2>&1; then
+		echo "systemd-resolved is required by cc-client, installing..."
+		pkg_install systemd-resolved
+	fi
+	systemctl enable --now systemd-resolved
+}
+
 ensure_cargo() {
 	if ! command -v cargo >/dev/null 2>&1 && [[ -x "$HOME/.cargo/bin/cargo" ]]; then
 		export PATH="$HOME/.cargo/bin:$PATH"

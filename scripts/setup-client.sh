@@ -41,12 +41,7 @@ if [[ -z $USE_REPLY_ROUTING ]]; then
 fi
 
 info "Installing prerequisites"
-# cc-client sets the tun DNS with resolvectl
-if ! command -v resolvectl >/dev/null 2>&1; then
-	echo "systemd-resolved is required by cc-client, installing..."
-	pkg_install systemd-resolved
-fi
-systemctl enable --now systemd-resolved
+ensure_resolved
 ensure_build_tools
 ensure_cargo
 enable_ntp
