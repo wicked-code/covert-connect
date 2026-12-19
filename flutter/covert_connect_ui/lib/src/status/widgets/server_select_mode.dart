@@ -61,8 +61,17 @@ class _ServerSelectModeMenuState extends State<ServerSelectModeMenu> {
     final bottomLeft = anchorBox.localToGlobal(anchorBox.size.bottomLeft(Offset.zero));
     final width = anchorBox.size.width;
 
+    Color barrierColor;
+    if (isDesktop) {
+      barrierColor = Colors.transparent;
+    } else {
+      barrierColor =
+          (DialogTheme.of(context).barrierColor ?? Theme.of(context).dialogTheme.barrierColor ?? Colors.black54)
+              .withValues(alpha: 0.2);
+    }
+
     showDialog(
-      barrierColor: isDesktop ? Colors.transparent : null,
+      barrierColor: barrierColor,
       context: context,
       useSafeArea: false,
       builder: (context) {
@@ -181,7 +190,7 @@ class _MenuItem extends StatelessWidget {
           child: GestureDetector(
             onTap: onTap,
             child: Container(
-              color: color,
+              color: isDesktop ? color : color.withValues(alpha: 1.0),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Center(
                 child: Text(
