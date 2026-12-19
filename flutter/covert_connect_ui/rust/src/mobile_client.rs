@@ -71,6 +71,23 @@ fn config_dir() -> Result<PathBuf> {
         .to_path_buf())
 }
 
+/// Skip this notification update if either read would block Android's main thread.
+#[cfg(target_os = "android")]
+pub fn vpn_status() -> Option<(client::client::ClientState, u64, u64)> {
+    use futures_util::FutureExt;
+    use std::sync::atomic::Ordering;
+
+    let client = &SHARED.get()?.client;
+    let mode = client.get_state().now_or_never()?;
+    let mut rx = 0u64;
+    let mut tx = 0u64;
+    for server in client.get_servers().now_or_never()? {
+        rx = rx.saturating_add(server.state.rx_total.load(Ordering::Relaxed));
+        tx = tx.saturating_add(server.state.tx_total.load(Ordering::Relaxed));
+    }
+    Some((mode, rx, tx))
+}
+
 /// Switches the VPN off on a request from the system or the notification, not from the UI.
 #[cfg(target_os = "android")]
 pub fn switch_off(reason: String) {

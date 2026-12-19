@@ -11,6 +11,8 @@ import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
 import android.net.VpnService
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 
@@ -19,11 +21,17 @@ import android.util.Log
  * Runs as a foreground service from the first VPN start until the client is switched off.
  */
 class CovertVpnService : VpnService() {
+    private val notificationHandler = Handler(Looper.getMainLooper())
+    private val notificationBuilder by lazy { createNotificationBuilder() }
+    private lateinit var notificationText: String
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START -> {
                 startForegroundWithNotification()
                 instance = this
+                notificationHandler.removeCallbacksAndMessages(null)
+                notificationHandler.postDelayed(::updateNotification, NOTIFICATION_INTERVAL_MS)
                 Log.i(TAG, "service started")
             }
             ACTION_DISCONNECT -> VpnBridge.nativeSwitchOff("disconnected from the notification")
@@ -39,6 +47,7 @@ class CovertVpnService : VpnService() {
     }
 
     override fun onDestroy() {
+        notificationHandler.removeCallbacksAndMessages(null)
         if (instance === this) instance = null
         Log.i(TAG, "service destroyed")
         super.onDestroy()
@@ -66,18 +75,33 @@ class CovertVpnService : VpnService() {
     }
 
     /** Stops the service and removes its notification. */
+    @Synchronized
     fun stop() {
         if (instance === this) instance = null
+        notificationHandler.removeCallbacksAndMessages(null)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
-    /** Re-posts the notification, which isn't shown if it was posted before the notification permission was granted. */
+    private fun updateNotification() {
+        if (instance !== this) return
+        val text = VpnBridge.nativeNotificationText()
+        if (text != null && text != notificationText) {
+            notificationText = text
+            refreshNotification()
+        }
+        notificationHandler.postDelayed(::updateNotification, NOTIFICATION_INTERVAL_MS)
+    }
+
+    /** Also called when notification permission is granted after startup. */
+    @Synchronized
     fun refreshNotification() {
+        if (instance !== this) return
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
     }
 
     private fun startForegroundWithNotification() {
+        notificationText = VpnBridge.nativeNotificationText() ?: "VPN is on"
         val notification = buildNotification()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED)
@@ -86,7 +110,12 @@ class CovertVpnService : VpnService() {
         }
     }
 
-    private fun buildNotification(): Notification {
+    private fun buildNotification(): Notification = notificationBuilder
+        .setContentTitle(notificationText)
+        .setStyle(Notification.BigTextStyle().setBigContentTitle(notificationText))
+        .build()
+
+    private fun createNotificationBuilder(): Notification.Builder {
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, "VPN status", NotificationManager.IMPORTANCE_LOW).apply {
@@ -110,13 +139,11 @@ class CovertVpnService : VpnService() {
 
         return Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(icon)
-            .setContentTitle(SESSION_NAME)
-            .setContentText("VPN is on")
+            .setOnlyAlertOnce(true)
             .setContentIntent(openApp)
             .setOngoing(true)
             .setCategory(Notification.CATEGORY_SERVICE)
             .addAction(Notification.Action.Builder(icon, "Disconnect", disconnect).build())
-            .build()
     }
 
     companion object {
@@ -124,6 +151,7 @@ class CovertVpnService : VpnService() {
         private const val SESSION_NAME = "Covert Connect"
         private const val CHANNEL_ID = "vpn_status"
         private const val NOTIFICATION_ID = 1
+        private const val NOTIFICATION_INTERVAL_MS = 1_000L
         private const val ACTION_START = "com.wicked_code.covert_connect.START"
         private const val ACTION_DISCONNECT = "com.wicked_code.covert_connect.DISCONNECT"
         private const val START_POLL_INTERVAL_MS = 20L

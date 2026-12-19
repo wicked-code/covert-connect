@@ -91,5 +91,8 @@ object VpnBridge {
     @JvmStatic
     external fun nativeSwitchOff(reason: String)
 
+    @JvmStatic
+    external fun nativeNotificationText(): String?
+
     private fun context(): Context = checkNotNull(appContext) { "VpnBridge is not initialized" }
 }
