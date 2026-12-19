@@ -64,6 +64,7 @@ class _ServerSelectModeMenuState extends State<ServerSelectModeMenu> {
     showDialog(
       barrierColor: isDesktop ? Colors.transparent : null,
       context: context,
+      useSafeArea: false,
       builder: (context) {
         final theme = Theme.of(context);
         final colorScheme = theme.colorScheme;
