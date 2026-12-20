@@ -297,7 +297,18 @@ class _AppsPageState extends State<AppsPage> {
                       children: [
                         Padding(
                           padding: EdgeInsets.only(top: 1),
-                          child: Image.memory(info.icon!, width: isDesktop ? 18 : 25),
+                          child: Platform.isMacOS
+                              ? SizedBox.square(
+                                  dimension: 18,
+                                  child: OverflowBox(
+                                    minWidth: 22,
+                                    maxWidth: 22,
+                                    minHeight: 22,
+                                    maxHeight: 22,
+                                    child: Image.memory(info.icon!),
+                                  ),
+                                )
+                              : Image.memory(info.icon!, width: isDesktop ? 18 : 25),
                         ),
                         SizedBox(width: 6),
                         Expanded(child: nameWidget),
