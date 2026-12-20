@@ -189,6 +189,7 @@ class _MenuItem extends StatelessWidget {
           onHover: (value) => setState(() => hovered = true),
           child: GestureDetector(
             onTap: onTap,
+            behavior: HitTestBehavior.opaque,
             child: Container(
               color: isDesktop ? color : color.withValues(alpha: 1.0),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
