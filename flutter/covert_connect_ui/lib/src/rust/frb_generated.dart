@@ -3,6 +3,7 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
+import 'api/desktop_apps.dart';
 import 'api/service.dart';
 import 'api/wrappers.dart';
 import 'dart:async';
@@ -65,7 +66,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.11.1';
 
   @override
-  int get rustContentHash => 213127326;
+  int get rustContentHash => 1428797860;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -175,6 +176,12 @@ abstract class RustLibApi extends BaseApi {
     required String origHost,
     required ServerConfig newConfig,
   });
+
+  Future<DesktopAppInfo> crateApiDesktopAppsGetDesktopAppInfo({
+    required String path,
+  });
+
+  Future<List<RunningProcess>> crateApiDesktopAppsGetRunningProcesses();
 
   RustArcIncrementStrongCountFnType
   get rust_arc_increment_strong_count_ClientService;
@@ -971,6 +978,66 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         argNames: ["that", "origHost", "newConfig"],
       );
 
+  @override
+  Future<DesktopAppInfo> crateApiDesktopAppsGetDesktopAppInfo({
+    required String path,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(path, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 22,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_desktop_app_info,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiDesktopAppsGetDesktopAppInfoConstMeta,
+        argValues: [path],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiDesktopAppsGetDesktopAppInfoConstMeta =>
+      const TaskConstMeta(
+        debugName: "get_desktop_app_info",
+        argNames: ["path"],
+      );
+
+  @override
+  Future<List<RunningProcess>> crateApiDesktopAppsGetRunningProcesses() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 23,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_running_process,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiDesktopAppsGetRunningProcessesConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiDesktopAppsGetRunningProcessesConstMeta =>
+      const TaskConstMeta(debugName: "get_running_processes", argNames: []);
+
   RustArcIncrementStrongCountFnType
   get rust_arc_increment_strong_count_ClientService => wire
       .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerClientService;
@@ -1100,6 +1167,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  DesktopAppInfo dco_decode_desktop_app_info(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return DesktopAppInfo(
+      executableName: dco_decode_String(arr[0]),
+      displayName: dco_decode_opt_String(arr[1]),
+      icon: dco_decode_opt_list_prim_u_8_strict(arr[2]),
+    );
+  }
+
+  @protected
   HeaderPadding dco_decode_header_padding(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -1139,6 +1219,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as Uint8List;
+  }
+
+  @protected
+  List<RunningProcess> dco_decode_list_running_process(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_running_process).toList();
   }
 
   @protected
@@ -1196,6 +1282,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_list_prim_u_8_strict(raw);
+  }
+
+  @protected
   ProtocolConfig dco_decode_protocol_config(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -1209,6 +1301,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       headerPadding: dco_decode_header_padding(arr[4]),
       dataPadding: dco_decode_data_padding(arr[5]),
       encryptionLimit: dco_decode_usize(arr[6]),
+    );
+  }
+
+  @protected
+  RunningProcess dco_decode_running_process(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return RunningProcess(
+      pid: dco_decode_u_32(arr[0]),
+      path: dco_decode_String(arr[1]),
     );
   }
 
@@ -1426,6 +1530,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  DesktopAppInfo sse_decode_desktop_app_info(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_executableName = sse_decode_String(deserializer);
+    var var_displayName = sse_decode_opt_String(deserializer);
+    var var_icon = sse_decode_opt_list_prim_u_8_strict(deserializer);
+    return DesktopAppInfo(
+      executableName: var_executableName,
+      displayName: var_displayName,
+      icon: var_icon,
+    );
+  }
+
+  @protected
   HeaderPadding sse_decode_header_padding(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_start = sse_decode_u_16(deserializer);
@@ -1475,6 +1592,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var len_ = sse_decode_i_32(deserializer);
     return deserializer.buffer.getUint8List(len_);
+  }
+
+  @protected
+  List<RunningProcess> sse_decode_list_running_process(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <RunningProcess>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_running_process(deserializer));
+    }
+    return ans_;
   }
 
   @protected
@@ -1567,6 +1698,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_list_prim_u_8_strict(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   ProtocolConfig sse_decode_protocol_config(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_key = sse_decode_String(deserializer);
@@ -1585,6 +1727,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       dataPadding: var_dataPadding,
       encryptionLimit: var_encryptionLimit,
     );
+  }
+
+  @protected
+  RunningProcess sse_decode_running_process(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_pid = sse_decode_u_32(deserializer);
+    var var_path = sse_decode_String(deserializer);
+    return RunningProcess(pid: var_pid, path: var_path);
   }
 
   @protected
@@ -1797,6 +1947,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_desktop_app_info(
+    DesktopAppInfo self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.executableName, serializer);
+    sse_encode_opt_String(self.displayName, serializer);
+    sse_encode_opt_list_prim_u_8_strict(self.icon, serializer);
+  }
+
+  @protected
   void sse_encode_header_padding(HeaderPadding self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_u_16(self.start, serializer);
@@ -1841,6 +2002,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.length, serializer);
     serializer.buffer.putUint8List(self);
+  }
+
+  @protected
+  void sse_encode_list_running_process(
+    List<RunningProcess> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_running_process(item, serializer);
+    }
   }
 
   @protected
@@ -1928,6 +2101,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_list_prim_u_8_strict(
+    Uint8List? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_list_prim_u_8_strict(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_protocol_config(
     ProtocolConfig self,
     SseSerializer serializer,
@@ -1940,6 +2126,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_header_padding(self.headerPadding, serializer);
     sse_encode_data_padding(self.dataPadding, serializer);
     sse_encode_usize(self.encryptionLimit, serializer);
+  }
+
+  @protected
+  void sse_encode_running_process(
+    RunningProcess self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.pid, serializer);
+    sse_encode_String(self.path, serializer);
   }
 
   @protected

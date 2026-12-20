@@ -1,4 +1,4 @@
-rust_input: crate::api::service,crate::api::wrappers
+rust_input: crate::api::service,crate::api::wrappers,crate::api::desktop_apps
 rust_root: rust/
 dart_output: lib/src/rust
 enable_lifetime: true

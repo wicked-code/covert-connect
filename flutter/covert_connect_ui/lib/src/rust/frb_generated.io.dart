@@ -3,6 +3,7 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
+import 'api/desktop_apps.dart';
 import 'api/service.dart';
 import 'api/wrappers.dart';
 import 'dart:async';
@@ -78,6 +79,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DataPadding dco_decode_data_padding(dynamic raw);
 
   @protected
+  DesktopAppInfo dco_decode_desktop_app_info(dynamic raw);
+
+  @protected
   HeaderPadding dco_decode_header_padding(dynamic raw);
 
   @protected
@@ -94,6 +98,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
+
+  @protected
+  List<RunningProcess> dco_decode_list_running_process(dynamic raw);
 
   @protected
   List<ServerConfig> dco_decode_list_server_config(dynamic raw);
@@ -120,7 +127,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String>? dco_decode_opt_list_String(dynamic raw);
 
   @protected
+  Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw);
+
+  @protected
   ProtocolConfig dco_decode_protocol_config(dynamic raw);
+
+  @protected
+  RunningProcess dco_decode_running_process(dynamic raw);
 
   @protected
   ServerConfig dco_decode_server_config(dynamic raw);
@@ -206,6 +219,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DataPadding sse_decode_data_padding(SseDeserializer deserializer);
 
   @protected
+  DesktopAppInfo sse_decode_desktop_app_info(SseDeserializer deserializer);
+
+  @protected
   HeaderPadding sse_decode_header_padding(SseDeserializer deserializer);
 
   @protected
@@ -222,6 +238,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  List<RunningProcess> sse_decode_list_running_process(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<ServerConfig> sse_decode_list_server_config(
@@ -250,7 +271,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String>? sse_decode_opt_list_String(SseDeserializer deserializer);
 
   @protected
+  Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
   ProtocolConfig sse_decode_protocol_config(SseDeserializer deserializer);
+
+  @protected
+  RunningProcess sse_decode_running_process(SseDeserializer deserializer);
 
   @protected
   ServerConfig sse_decode_server_config(SseDeserializer deserializer);
@@ -343,6 +370,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_data_padding(DataPadding self, SseSerializer serializer);
 
   @protected
+  void sse_encode_desktop_app_info(
+    DesktopAppInfo self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_header_padding(HeaderPadding self, SseSerializer serializer);
 
   @protected
@@ -360,6 +393,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_prim_u_8_strict(
     Uint8List self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_running_process(
+    List<RunningProcess> self,
     SseSerializer serializer,
   );
 
@@ -394,8 +433,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_list_String(List<String>? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_list_prim_u_8_strict(
+    Uint8List? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_protocol_config(
     ProtocolConfig self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_running_process(
+    RunningProcess self,
     SseSerializer serializer,
   );
 

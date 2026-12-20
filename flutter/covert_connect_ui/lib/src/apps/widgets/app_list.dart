@@ -1,3 +1,4 @@
+import 'package:covert_connect/src/rust/api/desktop_apps.dart';
 import 'package:covert_connect/src/utils/color_utils.dart';
 import 'package:covert_connect/src/utils/svg.dart';
 import 'package:covert_connect/src/widgets/hover.dart';
@@ -5,28 +6,18 @@ import 'package:covert_connect/src/widgets/text_with_tooltip.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-class AppInfo {
-  final String path;
-  final int pid;
-
-  AppInfo({required this.path, required this.pid});
-
-  @override
-  String toString() => 'PID: $pid | Path: $path';
-}
-
 class AppList extends StatefulWidget {
   const AppList({super.key, required this.apps, required this.onSelect});
 
-  final List<AppInfo> apps;
-  final ValueChanged<AppInfo> onSelect;
+  final List<RunningProcess> apps;
+  final ValueChanged<RunningProcess> onSelect;
 
   @override
   State<AppList> createState() => _AppListState();
 }
 
 class _AppListState extends State<AppList> {
-  List<AppInfo> get apps => widget.apps;
+  List<RunningProcess> get apps => widget.apps;
 
   @override
   Widget build(BuildContext context) {
@@ -78,15 +69,15 @@ class _AppListState extends State<AppList> {
 class _AppTable extends StatefulWidget {
   const _AppTable({required this.apps, required this.onSelect});
 
-  final List<AppInfo> apps;
-  final ValueChanged<AppInfo> onSelect;
+  final List<RunningProcess> apps;
+  final ValueChanged<RunningProcess> onSelect;
 
   @override
   State<_AppTable> createState() => _AppTableState();
 }
 
 class _AppTableState extends State<_AppTable> {
-  List<AppInfo> get apps => widget.apps;
+  List<RunningProcess> get apps => widget.apps;
 
   int _hoverIndex = -1;
 

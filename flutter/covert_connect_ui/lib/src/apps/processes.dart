@@ -1,8 +1,10 @@
 import 'dart:io';
 
 import 'package:covert_connect/src/apps/widgets/app_list.dart';
+import 'package:covert_connect/src/rust/api/desktop_apps.dart';
 import 'package:covert_connect/src/widgets/app_icon_button.dart';
 import 'package:covert_connect/src/widgets/input.dart';
+import 'package:covert_connect/src/widgets/toast.dart';
 import 'package:flutter/material.dart';
 
 class ProcessPage extends StatefulWidget {
@@ -13,38 +15,14 @@ class ProcessPage extends StatefulWidget {
 }
 
 class _ProcessPageState extends State<ProcessPage> {
-  List<AppInfo> _apps = [];
-  List<AppInfo> _filtered = [];
+  List<RunningProcess> _apps = [];
+  List<RunningProcess> _filtered = [];
 
   final TextEditingController _inputController = TextEditingController();
   String get _inputValue => _inputController.text;
 
-  Future<List<AppInfo>> getRunningProcesses() async {
-    List<AppInfo> apps = [];
-
-    if (Platform.isWindows) {
-      final result = await Process.run('wmic', [
-        'process',
-        'where',
-        'ExecutablePath is not null',
-        'get',
-        'ExecutablePath,ProcessId',
-        '/format:csv',
-      ]);
-      apps = _parseWindowsCsv(result.stdout as String);
-    } else if (Platform.isMacOS) {
-      final result = await Process.run('ps', ['-axo', 'pid,comm']);
-      apps = _parsePosix(result.stdout as String);
-    } else {
-      apps = await _getLinuxProcesses();
-    }
-
-    final seenPaths = <String>{};
-    return apps.where((app) => seenPaths.add(app.path)).toList();
-  }
-
-  Future<List<AppInfo>> _getLinuxProcesses() async {
-    final List<AppInfo> results = [];
+  Future<List<RunningProcess>> _getLinuxProcesses() async {
+    final List<RunningProcess> results = [];
     final procDir = Directory('/proc');
 
     if (!procDir.existsSync()) return results;
@@ -56,7 +34,7 @@ class _ProcessPageState extends State<ProcessPage> {
       try {
         final path = Link('${entry.path}/exe').resolveSymbolicLinksSync();
         if (path.isNotEmpty) {
-          results.add(AppInfo(path: path, pid: pid));
+          results.add(RunningProcess(path: path, pid: pid));
         }
       } catch (_) {
         // Skip processes we can't read (permissions, kernel threads, etc.).
@@ -65,52 +43,16 @@ class _ProcessPageState extends State<ProcessPage> {
     return results;
   }
 
-  List<AppInfo> _parseWindowsCsv(String output) {
-    final List<AppInfo> results = [];
-    final lines = output.split('\n');
-
-    for (var line in lines) {
-      final trimmed = line.trim();
-      // WMIC CSV format usually returns: Node,ExecutablePath,ProcessId
-      if (trimmed.isEmpty || trimmed.startsWith('Node')) continue;
-
-      final parts = trimmed.split(',');
-      if (parts.length >= 3) {
-        final path = parts[1];
-        final pid = int.tryParse(parts[2]);
-        if (path.isNotEmpty && pid != null) {
-          results.add(AppInfo(path: path, pid: pid));
-        }
-      }
-    }
-    return results;
-  }
-
-  List<AppInfo> _parsePosix(String output) {
-    final List<AppInfo> results = [];
-    final lines = output.trim().split('\n');
-
-    for (final rawLine in lines) {
-      final line = rawLine.trim();
-      if (line.isEmpty) continue;
-
-      // Split by first space: [PID, Path]
-      final firstSpace = line.indexOf(' ');
-      if (firstSpace != -1) {
-        final pidStr = line.substring(0, firstSpace).trim();
-        final path = line.substring(firstSpace).trim();
-        final pid = int.tryParse(pidStr);
-
-        if (pid != null && path.isNotEmpty) {
-          results.add(AppInfo(path: path, pid: pid));
-        }
-      }
-    }
-    return results;
-  }
-
   Future<void> _loadProcesses() async {
-    _apps = await getRunningProcesses();
+    try {
+      final processes = await (Platform.isLinux ? _getLinuxProcesses() : getRunningProcesses());
+      if (!mounted) return;
+      final seenPaths = <String>{};
+      _apps = processes.where((app) => seenPaths.add(app.path)).toList();
+    } catch (e) {
+      if (mounted) Toast.error(context, caption: 'Could not list processes', text: e.toString());
+      return;
+    }
     _filterApps(_inputValue);
     _updateIfMounted();
   }
@@ -131,7 +73,7 @@ class _ProcessPageState extends State<ProcessPage> {
     }
   }
 
-  void _selectApp(AppInfo info) {
+  void _selectApp(RunningProcess info) {
     Navigator.of(context).pop(info.path);
   }
 

@@ -6,6 +6,7 @@ import 'package:covert_connect/di.dart';
 import 'package:covert_connect/src/apps/add_app.dart';
 import 'package:covert_connect/src/apps/apps_android.dart';
 import 'package:covert_connect/src/apps/processes.dart';
+import 'package:covert_connect/src/rust/api/desktop_apps.dart';
 import 'package:covert_connect/src/services/apps_info.dart';
 import 'package:covert_connect/src/utils/image_utils.dart';
 import 'package:covert_connect/src/utils/router.dart';
@@ -34,6 +35,7 @@ class _AppsPageState extends State<AppsPage> {
 
   final TextEditingController _inputController = TextEditingController();
   String get _inputValue => _inputController.text;
+  String? _executablePath;
 
   Future<void> _loadApps() async {
     final [rootApps as List<String>, status as ClientStatus] = await Future.wait([
@@ -50,17 +52,47 @@ class _AppsPageState extends State<AppsPage> {
   }
 
   void _addApp() async {
-    if (_inputValue.isEmpty) return;
+    final name = _inputValue;
+    final path = _executablePath;
+    if (name.isEmpty) return;
 
-    final status = await di<RouterServiceBase>().getStatus();
-    if (!mounted) return;
-
-    final result = await AddAppDialog.show(context, app: _inputValue, servers: status.servers);
-
-    if (result == true) {
-      _inputController.clear();
-      await _loadApps();
+    DesktopAppInfo? metadata;
+    if (path != null) {
+      try {
+        metadata = await getDesktopAppInfo(path: path);
+      } catch (e) {
+        log('Failed to read desktop app info: $e');
+        // A bundle directory is not a valid process name.
+        if (Platform.isMacOS && name.toLowerCase().endsWith('.app')) {
+          if (mounted) {
+            Toast.error(context, caption: name, text: 'Could not find the application executable.');
+          }
+          return;
+        }
+      }
     }
+    final status = await di<RouterServiceBase>().getStatus();
+    if (!mounted || name != _inputValue || path != _executablePath) return;
+
+    final executable = metadata?.executableName ?? name;
+    final result = await AddAppDialog.show(context, app: executable, servers: status.servers);
+    if (result != true) return;
+
+    if (metadata != null) {
+      try {
+        final icon = metadata.icon == null ? null : await resizeIcon(metadata.icon!);
+        if (icon != null || metadata.displayName != null) {
+          await di<AppInfoService>().setInfo(
+            AppInfo(name: executable, displayName: metadata.displayName ?? executable, icon: icon),
+          );
+        }
+      } catch (e) {
+        log('Failed to store desktop app info: $e');
+      }
+    }
+    if (!mounted) return;
+    _clearInput();
+    await _loadApps();
   }
 
   void _editApp(RouteInfo info) async {
@@ -109,8 +141,19 @@ class _AppsPageState extends State<AppsPage> {
     );
   }
 
+  void _clearInput() {
+    _inputController.clear();
+    _inputChanged('');
+  }
+
   void _inputChanged(String inputValue) {
-    String withoutPath = inputValue.trim().split("/").last.split(r"\").last;
+    var value = inputValue.trim();
+    if (Platform.isWindows && value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
+      value = value.substring(1, value.length - 1);
+    }
+    if (Platform.isMacOS) value = value.replaceFirst(RegExp(r'/+$'), '');
+    _executablePath = (Platform.isWindows || Platform.isMacOS) && File(value).isAbsolute ? value : null;
+    final withoutPath = value.split('/').last.split(r'\').last;
     if (withoutPath != inputValue) {
       _inputController.text = withoutPath;
     }
@@ -124,8 +167,7 @@ class _AppsPageState extends State<AppsPage> {
       final lowerValue = value.toLowerCase();
       _filtered = _apps.where((d) {
         final info = di<AppInfoService>().getInfo(d.value);
-        return info.displayName.toLowerCase().contains(lowerValue) ||
-            info.name.toLowerCase().contains(lowerValue);
+        return info.displayName.toLowerCase().contains(lowerValue) || info.name.toLowerCase().contains(lowerValue);
       }).toList();
     } else {
       _filtered = _apps;
@@ -136,10 +178,10 @@ class _AppsPageState extends State<AppsPage> {
     XTypeGroup executables = XTypeGroup(
       label: 'Applications',
       extensions: Platform.isWindows ? <String>['exe'] : null,
-      uniformTypeIdentifiers: <String>['public.executable', 'public.unix-executable'],
+      uniformTypeIdentifiers: <String>['com.apple.application-bundle', 'public.executable', 'public.unix-executable'],
     );
     final XFile? file = await openFile(acceptedTypeGroups: <XTypeGroup>[executables]);
-    if (file != null) {
+    if (mounted && file != null) {
       _inputChanged(file.path);
       _addApp();
     }
@@ -147,7 +189,7 @@ class _AppsPageState extends State<AppsPage> {
 
   void _selectProcess() async {
     final process = await context.cupertinoGoTo<String?>(ProcessPage());
-    if (process != null) {
+    if (mounted && process != null) {
       _inputChanged(process);
       _addApp();
     }
@@ -227,10 +269,7 @@ class _AppsPageState extends State<AppsPage> {
                             ? AppIconButton(
                                 asset: "assets/icons/delete.svg",
                                 assetColor: Colors.redAccent,
-                                onPressed: () => setState(() {
-                                  _inputController.clear();
-                                  _filterApps("");
-                                }),
+                                onPressed: _clearInput,
                               )
                             : null,
                       ),
@@ -256,7 +295,10 @@ class _AppsPageState extends State<AppsPage> {
                   if (info.icon != null) {
                     return Row(
                       children: [
-                        Image.memory(info.icon!, width: 25),
+                        Padding(
+                          padding: EdgeInsets.only(top: 1),
+                          child: Image.memory(info.icon!, width: isDesktop ? 17 : 25),
+                        ),
                         SizedBox(width: 6),
                         Expanded(child: nameWidget),
                       ],

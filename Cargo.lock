@@ -3412,6 +3412,7 @@ dependencies = [
  "block2 0.6.2",
  "objc2 0.6.4",
  "objc2-core-foundation",
+ "objc2-core-graphics",
  "objc2-foundation 0.3.2",
 ]
 
@@ -4394,11 +4395,17 @@ dependencies = [
  "flutter_rust_bridge",
  "futures-util",
  "jni 0.21.1",
+ "libc",
+ "objc2 0.6.4",
+ "objc2-app-kit",
+ "objc2-foundation 0.3.2",
  "parking_lot",
+ "png",
  "privesc",
  "serde",
  "serde_json",
  "sys-net",
+ "sys-process",
  "tarpc",
  "tokio",
  "tokio-rustls",
@@ -4406,6 +4413,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "webpki-roots",
+ "windows 0.62.2",
 ]
 
 [[package]]

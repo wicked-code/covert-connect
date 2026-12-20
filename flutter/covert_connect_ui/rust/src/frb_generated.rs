@@ -27,7 +27,7 @@
 
 use crate::api::service::*;
 use flutter_rust_bridge::for_generated::byteorder::{NativeEndian, ReadBytesExt, WriteBytesExt};
-use flutter_rust_bridge::for_generated::{Lifetimeable, Lockable, transform_result_dco};
+use flutter_rust_bridge::for_generated::{transform_result_dco, Lifetimeable, Lockable};
 use flutter_rust_bridge::{Handler, IntoIntoDart};
 
 // Section: boilerplate
@@ -38,7 +38,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.11.1";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 213127326;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1428797860;
 
 // Section: executor
 
@@ -1012,6 +1012,61 @@ fn wire__crate__api__service__ClientService_update_server_impl(
         },
     )
 }
+fn wire__crate__api__desktop_apps__get_desktop_app_info_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "get_desktop_app_info",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_path = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>((move || {
+                    let output_ok = crate::api::desktop_apps::get_desktop_app_info(api_path)?;
+                    Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__desktop_apps__get_running_processes_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "get_running_processes",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>((move || {
+                    let output_ok = crate::api::desktop_apps::get_running_processes()?;
+                    Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 
 // Section: static_checks
 
@@ -1146,6 +1201,20 @@ impl SseDecode for crate::api::wrappers::DataPadding {
     }
 }
 
+impl SseDecode for crate::api::desktop_apps::DesktopAppInfo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_executableName = <String>::sse_decode(deserializer);
+        let mut var_displayName = <Option<String>>::sse_decode(deserializer);
+        let mut var_icon = <Option<Vec<u8>>>::sse_decode(deserializer);
+        return crate::api::desktop_apps::DesktopAppInfo {
+            executable_name: var_executableName,
+            display_name: var_displayName,
+            icon: var_icon,
+        };
+    }
+}
+
 impl SseDecode for crate::api::wrappers::HeaderPadding {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1208,6 +1277,18 @@ impl SseDecode for Vec<u8> {
         let mut ans_ = vec![];
         for idx_ in 0..len_ {
             ans_.push(<u8>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::desktop_apps::RunningProcess> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = vec![];
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::desktop_apps::RunningProcess>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -1304,6 +1385,17 @@ impl SseDecode for Option<Vec<String>> {
     }
 }
 
+impl SseDecode for Option<Vec<u8>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<Vec<u8>>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for crate::api::wrappers::ProtocolConfig {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1322,6 +1414,18 @@ impl SseDecode for crate::api::wrappers::ProtocolConfig {
             header_padding: var_headerPadding,
             data_padding: var_dataPadding,
             encryption_limit: var_encryptionLimit,
+        };
+    }
+}
+
+impl SseDecode for crate::api::desktop_apps::RunningProcess {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_pid = <u32>::sse_decode(deserializer);
+        let mut var_path = <String>::sse_decode(deserializer);
+        return crate::api::desktop_apps::RunningProcess {
+            pid: var_pid,
+            path: var_path,
         };
     }
 }
@@ -1449,6 +1553,8 @@ fn pde_ffi_dispatcher_primary_impl(
         19 => wire__crate__api__service__ClientService_shutdown_impl(port, ptr, rust_vec_len, data_len),
         20 => wire__crate__api__service__ClientService_start_impl(port, ptr, rust_vec_len, data_len),
         21 => wire__crate__api__service__ClientService_update_server_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__desktop_apps__get_desktop_app_info_impl(port, ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__desktop_apps__get_running_processes_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1573,6 +1679,25 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::wrappers::DataPadd
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::desktop_apps::DesktopAppInfo {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.executable_name.into_into_dart().into_dart(),
+            self.display_name.into_into_dart().into_dart(),
+            self.icon.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::desktop_apps::DesktopAppInfo {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::desktop_apps::DesktopAppInfo>
+    for crate::api::desktop_apps::DesktopAppInfo
+{
+    fn into_into_dart(self) -> crate::api::desktop_apps::DesktopAppInfo {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::wrappers::HeaderPadding {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -1638,6 +1763,24 @@ impl flutter_rust_bridge::IntoDart for crate::api::wrappers::ProtocolConfig {
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::wrappers::ProtocolConfig {}
 impl flutter_rust_bridge::IntoIntoDart<crate::api::wrappers::ProtocolConfig> for crate::api::wrappers::ProtocolConfig {
     fn into_into_dart(self) -> crate::api::wrappers::ProtocolConfig {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::desktop_apps::RunningProcess {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.pid.into_into_dart().into_dart(),
+            self.path.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::desktop_apps::RunningProcess {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::desktop_apps::RunningProcess>
+    for crate::api::desktop_apps::RunningProcess
+{
+    fn into_into_dart(self) -> crate::api::desktop_apps::RunningProcess {
         self
     }
 }
@@ -1799,6 +1942,15 @@ impl SseEncode for crate::api::wrappers::DataPadding {
     }
 }
 
+impl SseEncode for crate::api::desktop_apps::DesktopAppInfo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.executable_name, serializer);
+        <Option<String>>::sse_encode(self.display_name, serializer);
+        <Option<Vec<u8>>>::sse_encode(self.icon, serializer);
+    }
+}
+
 impl SseEncode for crate::api::wrappers::HeaderPadding {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -1856,6 +2008,16 @@ impl SseEncode for Vec<u8> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <u8>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::desktop_apps::RunningProcess> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::desktop_apps::RunningProcess>::sse_encode(item, serializer);
         }
     }
 }
@@ -1938,6 +2100,16 @@ impl SseEncode for Option<Vec<String>> {
     }
 }
 
+impl SseEncode for Option<Vec<u8>> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <Vec<u8>>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for crate::api::wrappers::ProtocolConfig {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -1948,6 +2120,14 @@ impl SseEncode for crate::api::wrappers::ProtocolConfig {
         <crate::api::wrappers::HeaderPadding>::sse_encode(self.header_padding, serializer);
         <crate::api::wrappers::DataPadding>::sse_encode(self.data_padding, serializer);
         <usize>::sse_encode(self.encryption_limit, serializer);
+    }
+}
+
+impl SseEncode for crate::api::desktop_apps::RunningProcess {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u32>::sse_encode(self.pid, serializer);
+        <String>::sse_encode(self.path, serializer);
     }
 }
 
@@ -2034,7 +2214,7 @@ mod io {
     use super::*;
     use crate::api::service::*;
     use flutter_rust_bridge::for_generated::byteorder::{NativeEndian, ReadBytesExt, WriteBytesExt};
-    use flutter_rust_bridge::for_generated::{Lifetimeable, Lockable, transform_result_dco};
+    use flutter_rust_bridge::for_generated::{transform_result_dco, Lifetimeable, Lockable};
     use flutter_rust_bridge::{Handler, IntoIntoDart};
 
     // Section: boilerplate
@@ -2075,7 +2255,7 @@ mod web {
     use flutter_rust_bridge::for_generated::byteorder::{NativeEndian, ReadBytesExt, WriteBytesExt};
     use flutter_rust_bridge::for_generated::wasm_bindgen;
     use flutter_rust_bridge::for_generated::wasm_bindgen::prelude::*;
-    use flutter_rust_bridge::for_generated::{Lifetimeable, Lockable, transform_result_dco};
+    use flutter_rust_bridge::for_generated::{transform_result_dco, Lifetimeable, Lockable};
     use flutter_rust_bridge::{Handler, IntoIntoDart};
 
     // Section: boilerplate
