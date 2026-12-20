@@ -67,7 +67,7 @@ class _ServerSelectModeMenuState extends State<ServerSelectModeMenu> {
     } else {
       barrierColor =
           (DialogTheme.of(context).barrierColor ?? Theme.of(context).dialogTheme.barrierColor ?? Colors.black54)
-              .withValues(alpha: 0.2);
+              .withValues(alpha: 0.33);
     }
 
     showDialog(

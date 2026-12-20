@@ -1,3 +1,6 @@
+import 'dart:math';
+import 'dart:ui';
+
 import 'package:covert_connect/di.dart';
 import 'package:covert_connect/src/rust/api/service.dart';
 import 'package:covert_connect/src/services/router_service.dart';
@@ -97,14 +100,15 @@ class _ServerListState extends State<ServerList> {
       0.95,
       1.05,
       theme.brightness,
-    ).withValues(alpha: theme.brightness == Brightness.dark ? 0.33: 0.57);
+    ).withValues(alpha: theme.brightness == Brightness.dark ? 0.33 : 0.57);
 
     final columnSizes = <int, TableColumnWidth>{
       0: FixedColumnWidth(40),
       1: FlexColumnWidth(),
       2: FixedColumnWidth(115),
-      3: FixedColumnWidth(isDesktop ? 63 : 96),
+      3: FixedColumnWidth(isDesktop ? 63 : 48),
     };
+
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
@@ -184,11 +188,14 @@ class _ServerListState extends State<ServerList> {
                           ),
                           Row(
                             children: [
-                              AppIconButton(asset: "assets/icons/share.svg", onPressed: () => _share(server)),
-                              AppIconButton(
-                                asset: "assets/icons/edit.svg",
-                                onPressed: () => context.cupertinoGoTo(AddEditServerPage(server: server)),
-                              ),
+                              if (isDesktop)
+                                AppIconButton(asset: "assets/icons/share.svg", onPressed: () => _share(server)),
+                              if (isDesktop)
+                                AppIconButton(
+                                  asset: "assets/icons/edit.svg",
+                                  onPressed: () => context.cupertinoGoTo(AddEditServerPage(server: server)),
+                                ),
+                              if (!isDesktop) _MobileServerMenuButton(server: server, share: _share),
                               SizedBox(width: hPadding),
                             ],
                           ),
@@ -202,6 +209,134 @@ class _ServerListState extends State<ServerList> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _MobileServerMenuButton extends StatelessWidget {
+  const _MobileServerMenuButton({required this.server, required this.share});
+
+  final ServerInfo server;
+  final void Function(ServerInfo) share;
+
+  void _showMenu(BuildContext context) {
+    final RenderBox anchorBox = context.findRenderObject()! as RenderBox;
+    final bottomRight = anchorBox.localToGlobal(anchorBox.size.bottomRight(Offset.zero));
+
+    _MobileServerMenu.show(context, server, share, bottomRight);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppIconButton(asset: "assets/icons/mobile-menu.svg", onPressed: () => _showMenu(context));
+  }
+}
+
+class _MobileServerMenu extends StatelessWidget {
+  const _MobileServerMenu({required this.server, required this.bottomRight, required this.share});
+
+  final ServerInfo server;
+  final void Function(ServerInfo) share;
+  final Offset bottomRight;
+
+  static const kRightShift = -5.0;
+
+  static void show(BuildContext context, ServerInfo server, void Function(ServerInfo) share, Offset bottomRight) {
+    Color barrierColor =
+        (DialogTheme.of(context).barrierColor ?? Theme.of(context).dialogTheme.barrierColor ?? Colors.black54)
+            .withValues(alpha: 0.33);
+
+    showDialog(
+      barrierColor: barrierColor,
+      context: context,
+      useSafeArea: false,
+      builder: (context) =>
+          _MobileServerMenu(server: server, bottomRight: bottomRight, share: (server) => share(server)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final width = MediaQuery.of(context).size.width;
+
+    final dark = theme.brightness == Brightness.dark;
+    final dividerColor = dark ? theme.dividerColor.withValues(alpha: 0.05) : theme.dividerColor;
+
+    final borderRadus = BorderRadius.circular(16);
+    return Align(
+      alignment: Alignment.topRight,
+      child: Padding(
+        padding: EdgeInsets.only(right: max(0, width - bottomRight.dx + kRightShift), top: bottomRight.dy),
+        child: ClipRRect(
+          borderRadius: borderRadus,
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              decoration: BoxDecoration(
+                borderRadius: borderRadus,
+                color: colorScheme.surface,
+                border: Border.all(color: dividerColor, width: 1.0),
+              ),
+              child: ClipRRect(
+                borderRadius: borderRadus,
+                child: IntrinsicWidth(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _MenuItem(
+                        text: "Edit",
+                        onTap: () {
+                          Navigator.pop(context);
+                          context.cupertinoGoTo(AddEditServerPage(server: server));
+                        },
+                      ),
+                      Container(margin: const EdgeInsets.symmetric(horizontal: 16), height: 1, color: dividerColor),
+                      _MenuItem(
+                        text: "Copy Access Key",
+                        onTap: () {
+                          Navigator.pop(context);
+                          share(server);
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MenuItem extends StatelessWidget {
+  const _MenuItem({required this.text, required this.onTap});
+
+  final String text;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return StatefulBuilder(
+      builder: (context, setState) {
+        return GestureDetector(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+            child: Text(
+              text,
+              style: TextStyle(color: theme.colorScheme.onSurface, fontWeight: FontWeight.w600),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        );
+      },
     );
   }
 }
