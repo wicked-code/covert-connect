@@ -103,7 +103,7 @@ class _AppTableState extends State<_AppTable> {
 
     final cellTextStyle = GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w400);
 
-    final selectedColor = colorScheme.primary.withValues(alpha: 0.05);
+    final selectedColor = colorScheme.primary.withValues(alpha: 0.07);
 
     Color rowColorEven = darken(colorScheme.surface, 0.95, 1.05, theme.brightness).withValues(alpha: 0.57);
     return CustomScrollView(

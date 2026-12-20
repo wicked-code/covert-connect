@@ -122,7 +122,10 @@ class _ProcessPageState extends State<ProcessPage> {
 
   void _filterApps(String value) {
     if (value.isNotEmpty) {
-      _filtered = _apps.where((d) => d.path.contains(value) || d.pid.toString().contains(value)).toList();
+      final lowerValue = value.toLowerCase();
+      _filtered = _apps
+          .where((d) => d.path.toLowerCase().contains(lowerValue) || d.pid.toString().contains(value))
+          .toList();
     } else {
       _filtered = _apps;
     }

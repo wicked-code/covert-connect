@@ -1,4 +1,4 @@
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:covert_connect/src/services/app_storage.dart';
 
 class OptionService {
   static const _keyShowTotalTransfer = "showTotalTransfer";
@@ -7,18 +7,12 @@ class OptionService {
 
   bool get showTotalTransfer => _showTotalTransfer;
 
-  Future<void> init() async {
-    final prefs = await SharedPreferences.getInstance();
-    _showTotalTransfer = prefs.getBool(_keyShowTotalTransfer) ?? _showTotalTransfer;
+  OptionService() {
+    _showTotalTransfer = AppStorage.prefs.read<bool>(_keyShowTotalTransfer) ?? _showTotalTransfer;
   }
 
   Future<void> setShowTotalTransfer(bool value) async {
     _showTotalTransfer = value;
-    await _saveOptions();
-  }
-
-  Future<void> _saveOptions() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyShowTotalTransfer, _showTotalTransfer);
+    await AppStorage.prefs.write(_keyShowTotalTransfer, _showTotalTransfer);
   }
 }

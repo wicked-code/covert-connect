@@ -53,7 +53,7 @@ Future<void> initDesktop(List<String> args) async {
     await Window.hideWindowControls();
   }
 
-  final windowState = await WindowState.load();
+  final windowState = WindowState.load();
 
   doWhenWindowReady(() async {
     Size windowSize = windowState.size ?? kDefaultWindowSize;

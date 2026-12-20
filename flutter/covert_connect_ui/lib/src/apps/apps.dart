@@ -1,9 +1,13 @@
+import 'dart:developer';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:covert_connect/di.dart';
 import 'package:covert_connect/src/apps/add_app.dart';
 import 'package:covert_connect/src/apps/apps_android.dart';
 import 'package:covert_connect/src/apps/processes.dart';
+import 'package:covert_connect/src/services/apps_info.dart';
+import 'package:covert_connect/src/utils/image_utils.dart';
 import 'package:covert_connect/src/utils/router.dart';
 import 'package:covert_connect/src/widgets/route_list.dart';
 import 'package:covert_connect/src/rust/api/service.dart';
@@ -11,9 +15,11 @@ import 'package:covert_connect/src/services/router_service.dart';
 import 'package:covert_connect/src/utils/utils.dart';
 import 'package:covert_connect/src/widgets/app_icon_button.dart';
 import 'package:covert_connect/src/widgets/input.dart';
+import 'package:covert_connect/src/widgets/text_with_tooltip.dart';
 import 'package:covert_connect/src/widgets/toast.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:installed_apps/installed_apps.dart' as installed_apps;
 
 class AppsPage extends StatefulWidget {
   const AppsPage({super.key});
@@ -74,6 +80,14 @@ class _AppsPageState extends State<AppsPage> {
 
   void _deleteApp(RouteInfo info) async {
     await di<RouterServiceBase>().removeApp(info.value);
+
+    final deletedInfo = di<AppInfoService>().getInfo(info.value);
+    try {
+      await di<AppInfoService>().removeInfo(info.value);
+    } catch (e) {
+      log('Failed to remove app info: $e');
+    }
+
     await _loadApps();
     if (!mounted) return;
 
@@ -83,6 +97,13 @@ class _AppsPageState extends State<AppsPage> {
       text: "was removed, ${isDesktop ? 'click to undo' : 'tap to undo'}",
       onTap: () async {
         await di<RouterServiceBase>().setApp(info.value, info.server);
+        if (deletedInfo.icon != null || deletedInfo.displayName != deletedInfo.name) {
+          try {
+            await di<AppInfoService>().setInfo(deletedInfo);
+          } catch (e) {
+            log('Failed to restore app info: $e');
+          }
+        }
         await _loadApps();
       },
     );
@@ -100,7 +121,12 @@ class _AppsPageState extends State<AppsPage> {
 
   void _filterApps(String value) {
     if (value.isNotEmpty) {
-      _filtered = _apps.where((d) => d.value.contains(value)).toList();
+      final lowerValue = value.toLowerCase();
+      _filtered = _apps.where((d) {
+        final info = di<AppInfoService>().getInfo(d.value);
+        return info.displayName.toLowerCase().contains(lowerValue) ||
+            info.name.toLowerCase().contains(lowerValue);
+      }).toList();
     } else {
       _filtered = _apps;
     }
@@ -128,11 +154,35 @@ class _AppsPageState extends State<AppsPage> {
   }
 
   void _addAndroidApp() async {
-    final packages = await context.cupertinoGoTo<List<String>?>(AppsAndroidPage());
-    if (packages != null) {
-      await di<RouterServiceBase>().setApps(packages, "");
-      await _loadApps();
+    final packages = await context.cupertinoGoTo<List<String>?>(AppsAndroidPage()) ?? [];
+    if (packages.isEmpty) return;
+
+    try {
+      final fullInfos = await Future.wait(
+        packages.map((p) async {
+          Uint8List? icon;
+          installed_apps.AppInfo? info;
+          try {
+            info = await installed_apps.InstalledApps.getAppInfo(p);
+            final raw = info?.icon;
+            if (raw != null) icon = await resizeIcon(raw);
+          } catch (e) {
+            log('Failed to get app info for $p: $e');
+          }
+          return (package: p, info: info, icon: icon);
+        }),
+      );
+      await di<AppInfoService>().setInfos(
+        fullInfos
+            .map((fi) => AppInfo(name: fi.package, displayName: fi.info?.name ?? fi.package, icon: fi.icon))
+            .toList(),
+      );
+    } catch (e) {
+      // just skip if unable to get/set app info (it's just about icon and friendly name)
     }
+
+    await di<RouterServiceBase>().setApps(packages, "");
+    await _loadApps();
   }
 
   void _updateIfMounted() {
@@ -200,6 +250,20 @@ class _AppsPageState extends State<AppsPage> {
                 onEditRoute: _editApp,
                 onAddRoute: isDesktop ? null : _addAndroidApp,
                 emptyServerLabel: isDesktop ? "direct" : "any",
+                buildValue: (value, textStyle) {
+                  final info = di<AppInfoService>().getInfo(value);
+                  final nameWidget = TextWithTooltip(info.displayName, style: textStyle);
+                  if (info.icon != null) {
+                    return Row(
+                      children: [
+                        Image.memory(info.icon!, width: 25),
+                        SizedBox(width: 6),
+                        Expanded(child: nameWidget),
+                      ],
+                    );
+                  }
+                  return nameWidget;
+                },
               ),
             ),
           ],

@@ -1,23 +1,27 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:developer' as dev;
 
+import 'package:covert_connect/src/services/app_storage.dart';
 import 'package:covert_connect/src/utils/color_utils.dart';
 import 'package:covert_connect/src/utils/extensions.dart';
 import 'package:covert_connect/src/utils/utils.dart';
 import 'package:covert_connect/src/widgets/app_icon_button.dart';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 enum ServerSelectMode { multiselect, toggle }
 
 class ServerSelectModeController extends ChangeNotifier {
   static const kModeKey = "server_select_mode";
 
-  ServerSelectModeController({ServerSelectMode defaultMode = ServerSelectMode.multiselect}) : _mode = defaultMode {
-    _init();
+  ServerSelectModeController() {
+    final modeStr = AppStorage.prefs.read<String>(kModeKey);
+    if (modeStr != null) {
+      _mode = ServerSelectMode.values.asNameMap()[modeStr] ?? _mode;
+    }
   }
 
-  ServerSelectMode _mode;
+  ServerSelectMode _mode = ServerSelectMode.multiselect;
   ServerSelectMode get mode => _mode;
 
   set mode(ServerSelectMode mode) {
@@ -26,17 +30,8 @@ class ServerSelectModeController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _init() async {
-    final prefs = SharedPreferencesAsync();
-    final modeStr = await prefs.getString(kModeKey);
-    if (modeStr != null) {
-      mode = ServerSelectMode.values.byName(modeStr);
-    }
-  }
-
   void _save() async {
-    final prefs = SharedPreferencesAsync();
-    prefs.setString(kModeKey, mode.name);
+    await AppStorage.prefs.write(kModeKey, mode.name).catchError((e) => dev.log('Failed to save server select mode: $e'));
   }
 }
 

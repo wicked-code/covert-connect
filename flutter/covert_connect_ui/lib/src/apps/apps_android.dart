@@ -33,7 +33,14 @@ class _AndroidAppsPageState extends State<AppsAndroidPage> {
 
   void _filterApps(String value) {
     if (value.isNotEmpty) {
-      _filtered = _apps.where((a) => a.name.contains(value) || a.packageName.contains(value)).toList();
+      final lowerValue = value.toLowerCase();
+      _filtered = _apps
+          .where(
+            (a) =>
+                a.name.toLowerCase().contains(lowerValue) ||
+                a.packageName.toLowerCase().contains(lowerValue),
+          )
+          .toList();
     } else {
       _filtered = _apps;
     }

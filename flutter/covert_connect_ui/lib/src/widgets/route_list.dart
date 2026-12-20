@@ -23,6 +23,7 @@ class RouteList extends StatefulWidget {
     required this.emptyServerLabel,
     this.onAddRoute,
     this.decodeValue,
+    this.buildValue,
   });
 
   final String routeName;
@@ -32,6 +33,7 @@ class RouteList extends StatefulWidget {
   final VoidCallback? onAddRoute;
   final String emptyServerLabel;
   final String Function(String)? decodeValue;
+  final Widget Function(String, TextStyle)? buildValue;
 
   @override
   State<RouteList> createState() => _RouteListState();
@@ -103,10 +105,7 @@ class _RouteListState extends State<RouteList> {
                   SizedBox(
                     width: actionColumnWidth,
                     child: widget.onAddRoute != null
-                        ? AppIconButton(
-                            asset: "assets/icons/plus.svg",
-                            onPressed: widget.onAddRoute,
-                          )
+                        ? AppIconButton(asset: "assets/icons/plus.svg", onPressed: widget.onAddRoute)
                         : null,
                   ),
                 ],
@@ -141,7 +140,9 @@ class _RouteListState extends State<RouteList> {
                                 index: index,
                                 onHover: _hoverRow,
                                 onTap: _edit,
-                                child: TextWithTooltip(_decodeValue(info.value), style: cellTextStyle),
+                                child:
+                                    widget.buildValue?.call(info.value, cellTextStyle) ??
+                                    TextWithTooltip(_decodeValue(info.value), style: cellTextStyle),
                               ),
                             ),
                             Expanded(

@@ -6,12 +6,15 @@ import 'package:covert_connect/src/utils/desktop/init.dart';
 import 'package:covert_connect/src/utils/utils.dart';
 import 'package:covert_connect/src/widgets/app_cupertino_router.dart';
 import 'package:covert_connect/src/widgets/app_theme.dart';
+import 'package:covert_connect/src/services/app_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:covert_connect/src/rust/frb_generated.dart';
 import 'package:toastification/toastification.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  await AppStorage.init();
 
   await Future.wait([RustLib.init(), initDesktop(args)]);
   setupDI();
@@ -40,9 +43,7 @@ class MyApp extends StatelessWidget {
         builder: (context, child) {
           if (!isDesktop) {
             return ToastificationConfigProvider(
-              config: ToastificationConfig(
-                marginBuilder: (_, _) => const EdgeInsets.only(bottom: 80),
-              ),
+              config: ToastificationConfig(marginBuilder: (_, _) => const EdgeInsets.only(bottom: 80)),
               child: child!,
             );
           }

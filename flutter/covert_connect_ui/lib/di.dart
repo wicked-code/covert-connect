@@ -1,3 +1,4 @@
+import 'package:covert_connect/src/services/apps_info.dart';
 import 'package:covert_connect/src/services/option_service.dart';
 import 'package:covert_connect/src/services/router_service.dart';
 import 'package:covert_connect/src/services/router_service_impl.dart';
@@ -18,11 +19,10 @@ void setupDI() {
       dispose: (service) => service.dispose(),
     );
   }
-  di.registerSingletonAsync<OptionService>(
-    () async {
-      final service = OptionService();
-      await service.init();
-      return service;
-    },
-  );
+  di.registerSingleton<OptionService>(OptionService());
+  di.registerSingletonAsync<AppInfoService>(() async {
+    final service = AppInfoService();
+    await service.init();
+    return service;
+  });
 }

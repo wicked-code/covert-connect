@@ -1,8 +1,8 @@
 import 'dart:io';
 import 'dart:ui';
 
+import 'package:covert_connect/src/services/app_storage.dart';
 import 'package:flutter_acrylic/flutter_acrylic.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 Brightness? _lastBrightness;
 Future<void> updateEffect(Brightness? brightness) async {
@@ -21,25 +21,23 @@ class WindowState {
   static const String windowSizeXKey = 'window_size_x';
   static const String windowSizeYKey = 'window_size_y';
 
-  static Future<WindowState> load() async {
-    final prefs = SharedPreferencesAsync();
-    final posX = await prefs.getDouble(windowPositionXKey);
-    final posY = await prefs.getDouble(windowPositionYKey);
+  static WindowState load() {
+    final prefs = AppStorage.prefs;
+    final posX = prefs.read<double>(windowPositionXKey);
+    final posY = prefs.read<double>(windowPositionYKey);
     final position = posX != null && posY != null ? Offset(posX, posY) : null;
-    final sizeX = await prefs.getDouble(windowSizeXKey);
-    final sizeY = await prefs.getDouble(windowSizeYKey);
+    final sizeX = prefs.read<double>(windowSizeXKey);
+    final sizeY = prefs.read<double>(windowSizeYKey);
     final size = sizeX != null && sizeY != null ? Size(sizeX, sizeY) : null;
     return WindowState(position: position, size: size);
   }
 
   static Future<void> savePosition(Offset position) async {
-    await SharedPreferencesAsync().setDouble(windowPositionXKey, position.dx);
-    await SharedPreferencesAsync().setDouble(windowPositionYKey, position.dy);
+    await AppStorage.prefs.writeAll({windowPositionXKey: position.dx, windowPositionYKey: position.dy});
   }
 
   static Future<void> saveSize(Size size) async {
-    await SharedPreferencesAsync().setDouble(windowSizeXKey, size.width);
-    await SharedPreferencesAsync().setDouble(windowSizeYKey, size.height);
+    await AppStorage.prefs.writeAll({windowSizeXKey: size.width, windowSizeYKey: size.height});
   }
 
   final Offset? position;

@@ -22,7 +22,6 @@ dependencies:
   bitsdojo_window: 0.1.6
   flutter_acrylic: 1.1.4
   google_fonts: ^7.0.0
-  shared_preferences: ^2.5.5
   get_it: ^9.2.0
   freezed_annotation: ^3.1.0
   animated_toggle_switch: ^0.8.7
@@ -42,6 +41,7 @@ dependencies:
   windows_single_instance: ^1.1.0
   file_selector: 1.1.0
   installed_apps: ^2.2.1
+  path_provider: ^2.1.7
 
 dev_dependencies:
   flutter_test:
