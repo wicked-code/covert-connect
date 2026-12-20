@@ -5,6 +5,7 @@ import 'package:collection/collection.dart';
 import 'package:covert_connect/di.dart';
 import 'package:covert_connect/src/rust/api/wrappers.dart';
 import 'package:covert_connect/src/services/router_service.dart';
+import 'package:covert_connect/src/utils/utils.dart';
 import 'package:flutter/material.dart';
 
 const _kStatePollInterval = Duration(seconds: 1);
@@ -73,7 +74,7 @@ class _StateToggleState extends State<StateToggle> {
     final indicatorSize = const Size(74.0, 36.0);
     final borderRadius = BorderRadius.circular(8);
     return Container(
-      margin: EdgeInsets.symmetric(vertical: 16),
+      margin: isDesktop ? EdgeInsets.symmetric(vertical: 16) : EdgeInsets.only(top: 24, bottom: 32),
       padding: EdgeInsets.all(3),
       decoration: BoxDecoration(
         borderRadius: borderRadius,
