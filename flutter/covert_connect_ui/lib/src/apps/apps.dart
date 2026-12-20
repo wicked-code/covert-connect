@@ -297,7 +297,7 @@ class _AppsPageState extends State<AppsPage> {
                       children: [
                         Padding(
                           padding: EdgeInsets.only(top: 1),
-                          child: Image.memory(info.icon!, width: isDesktop ? 17 : 25),
+                          child: Image.memory(info.icon!, width: isDesktop ? 18 : 25),
                         ),
                         SizedBox(width: 6),
                         Expanded(child: nameWidget),
