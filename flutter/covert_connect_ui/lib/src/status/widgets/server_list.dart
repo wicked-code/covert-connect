@@ -327,6 +327,7 @@ class _MenuItem extends StatelessWidget {
       builder: (context, setState) {
         return GestureDetector(
           onTap: onTap,
+          behavior: HitTestBehavior.opaque,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
             child: Text(

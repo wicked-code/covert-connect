@@ -3,10 +3,12 @@ import 'dart:io';
 import 'package:covert_connect/di.dart';
 import 'package:covert_connect/src/home.dart';
 import 'package:covert_connect/src/utils/desktop/init.dart';
+import 'package:covert_connect/src/utils/utils.dart';
 import 'package:covert_connect/src/widgets/app_cupertino_router.dart';
 import 'package:covert_connect/src/widgets/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:covert_connect/src/rust/frb_generated.dart';
+import 'package:toastification/toastification.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -36,6 +38,15 @@ class MyApp extends StatelessWidget {
           return AppCupertinoPageRoute(builder: (context) => const HomePage());
         },
         builder: (context, child) {
+          if (!isDesktop) {
+            return ToastificationConfigProvider(
+              config: ToastificationConfig(
+                marginBuilder: (_, _) => const EdgeInsets.only(bottom: 80),
+              ),
+              child: child!,
+            );
+          }
+
           if (Platform.isLinux) {
             return MediaQuery(
               data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
