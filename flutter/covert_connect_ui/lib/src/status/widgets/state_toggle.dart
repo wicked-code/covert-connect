@@ -74,7 +74,7 @@ class _StateToggleState extends State<StateToggle> {
     final indicatorSize = const Size(74.0, 36.0);
     final borderRadius = BorderRadius.circular(8);
     return Container(
-      margin: isDesktop ? EdgeInsets.symmetric(vertical: 16) : EdgeInsets.only(top: 24, bottom: 32),
+      margin: isDesktop ? EdgeInsets.symmetric(vertical: 16) : EdgeInsets.only(top: 20, bottom: 32),
       padding: EdgeInsets.all(3),
       decoration: BoxDecoration(
         borderRadius: borderRadius,
