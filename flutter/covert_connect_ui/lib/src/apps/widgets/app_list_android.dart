@@ -127,7 +127,11 @@ class _AppTableState extends State<_AppTable> {
                       flex: 20,
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [Expanded(child: TextWithTooltip(info.packageName.replaceFirst("com.", ""), style: cellTextStyle))],
+                        children: [
+                          Expanded(
+                            child: TextWithTooltip(info.packageName.replaceFirst("com.", ""), style: cellTextStyle),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -155,11 +159,18 @@ class _IconState extends State<_Icon> {
 
   Future<void> _loadIcon() async {
     final fullInfo = await InstalledApps.getAppInfo(widget.info.packageName);
-    final icon = fullInfo?.icon;
-    if (mounted && icon != null) {
-      setState(() {
-        _icon = icon;
-      });
+    if (!mounted) return;
+
+    setState(() {
+      _icon = fullInfo?.icon;
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _Icon oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.info.packageName != widget.info.packageName) {
+      _loadIcon();
     }
   }
 
@@ -171,6 +182,12 @@ class _IconState extends State<_Icon> {
 
   @override
   Widget build(BuildContext context) {
-    return _icon != null ? Center(child: Image.memory(_icon!, width: 32)) : const SizedBox.shrink();
+    return AnimatedSwitcher(
+      duration: Durations.short2,
+      child: Container(
+        key: ValueKey(_icon),
+        child: _icon != null ? Center(child: Image.memory(_icon!, width: 32)) : const SizedBox.shrink(),
+      ),
+    );
   }
 }

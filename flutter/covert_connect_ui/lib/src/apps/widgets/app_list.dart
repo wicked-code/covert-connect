@@ -1,3 +1,4 @@
+import 'package:covert_connect/src/apps/widgets/app_icon.dart';
 import 'package:covert_connect/src/rust/api/desktop_apps.dart';
 import 'package:covert_connect/src/utils/color_utils.dart';
 import 'package:covert_connect/src/utils/svg.dart';
@@ -6,18 +7,12 @@ import 'package:covert_connect/src/widgets/text_with_tooltip.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-class AppList extends StatefulWidget {
-  const AppList({super.key, required this.apps, required this.onSelect});
+class AppList extends StatelessWidget {
+  const AppList({super.key, required this.apps, required this.appsDesktop, required this.onSelect});
 
   final List<RunningProcess> apps;
+  final Map<String, DesktopAppInfo> appsDesktop;
   final ValueChanged<RunningProcess> onSelect;
-
-  @override
-  State<AppList> createState() => _AppListState();
-}
-
-class _AppListState extends State<AppList> {
-  List<RunningProcess> get apps => widget.apps;
 
   @override
   Widget build(BuildContext context) {
@@ -40,14 +35,14 @@ class _AppListState extends State<AppList> {
               decoration: BoxDecoration(color: colorScheme.surface),
               child: Row(
                 children: [
-                  Container(width: 14),
+                  Container(width: 12),
                   Expanded(
                     child: Padding(
                       padding: EdgeInsets.only(top: 9, bottom: 9),
                       child: Text("App", style: headerTextStyle),
                     ),
                   ),
-                  SizedBox(width: 67, child: Text("PID", style: headerTextStyle)),
+                  SizedBox(width: 64, child: Text("PID", style: headerTextStyle)),
                 ],
               ),
             ),
@@ -56,7 +51,7 @@ class _AppListState extends State<AppList> {
                 duration: Durations.long1,
                 switchInCurve: Curves.easeInOut,
                 switchOutCurve: Curves.easeInOut,
-                child: apps.isEmpty ? Container() : _AppTable(apps: apps, onSelect: widget.onSelect),
+                child: apps.isEmpty ? Container() : buildTable(context),
               ),
             ),
           ],
@@ -64,45 +59,8 @@ class _AppListState extends State<AppList> {
       ),
     );
   }
-}
 
-class _AppTable extends StatefulWidget {
-  const _AppTable({required this.apps, required this.onSelect});
-
-  final List<RunningProcess> apps;
-  final ValueChanged<RunningProcess> onSelect;
-
-  @override
-  State<_AppTable> createState() => _AppTableState();
-}
-
-class _AppTableState extends State<_AppTable> {
-  List<RunningProcess> get apps => widget.apps;
-
-  int _hoverIndex = -1;
-
-  void _hoverRow(int index, bool hovering) {
-    final newIndex = hovering ? index : -1;
-    if (_hoverIndex == newIndex) return;
-    setState(() {
-      _hoverIndex = newIndex;
-    });
-  }
-
-  Color _highlightRow(Color color, Color highlightColor, int index) {
-    if (index != _hoverIndex) {
-      return color;
-    }
-
-    return Color.alphaBlend(highlightColor, color);
-  }
-
-  void _select(int index) {
-    widget.onSelect(widget.apps[index]);
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget buildTable(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
@@ -116,86 +74,69 @@ class _AppTableState extends State<_AppTable> {
       slivers: <Widget>[
         SliverList(
           delegate: SliverChildBuilderDelegate((BuildContext context, int index) {
-            final info = widget.apps[index];
-            return AnimatedContainer(
-              duration: Durations.short1,
-              curve: Curves.easeInOut,
-              decoration: BoxDecoration(
-                color: _highlightRow(index % 2 == 0 ? rowColorEven : colorScheme.surface, selectedColor, index),
-                border: Border(top: BorderSide(color: theme.dividerColor, width: 1)),
-              ),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 14,
-                    child: _Cell(
-                      index: index,
-                      onHover: _hoverRow,
-                      onTap: _select,
-                      child: Tooltip(
-                        message: info.path,
-                        child: Container(
-                          padding: const EdgeInsets.only(right: 0.5),
-                          height: 28,
-                          child: Center(
-                            child: buildSvg(
-                              width: 8,
-                              height: 8,
-                              "assets/icons/open-file.svg",
-                              color: Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.4),
+            final app = apps[index];
+            final appDesktop = appsDesktop[app.path];
+
+            final icon = appDesktop?.icon;
+            final name = appDesktop?.displayName ?? app.path.split('/').last.split(r'\').last;
+            final color = index.isEven ? rowColorEven : colorScheme.surface;
+            return HoverBuilder(
+              builder: (_, isHovering) => AnimatedContainer(
+                duration: Durations.short1,
+                curve: Curves.easeInOut,
+                decoration: BoxDecoration(
+                  color: isHovering ? Color.alphaBlend(selectedColor, color) : color,
+                  border: Border(top: BorderSide(color: theme.dividerColor, width: 1)),
+                ),
+                child: GestureDetector(
+                  onTap: () => onSelect(app),
+                  child: Row(
+                    children: [
+                      SizedBox(width: 12),
+                      if (icon != null) Padding(
+                        padding: const EdgeInsets.only(right: 8.0),
+                        child: AppIcon(icon),
+                      ),
+                      Expanded(
+                        child: TextWithTooltip(name, style: cellTextStyle),
+                      ),
+                      SizedBox(
+                        width: 16,
+                        child: Tooltip(
+                          message: app.path,
+                          child: Container(
+                            padding: const EdgeInsets.only(right: 0.5),
+                            height: 28,
+                            child: Center(
+                              child: buildSvg(
+                                width: 8,
+                                height: 8,
+                                "assets/icons/open-file.svg",
+                                color: Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.4),
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
-                  Expanded(
-                    child: _Cell(
-                      index: index,
-                      onHover: _hoverRow,
-                      onTap: _select,
-                      child: TextWithTooltip(info.path.split('/').last.split(r'\').last, style: cellTextStyle),
-                    ),
-                  ),
-                  SizedBox(
-                    width: 67,
-                    child: _Cell(
-                      index: index,
-                      onHover: _hoverRow,
-                      onTap: _select,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Text(info.pid.toString(), overflow: TextOverflow.ellipsis, style: cellTextStyle),
-                          ),
-                        ],
+                      SizedBox(
+                        width: 64,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(app.pid.toString(), overflow: TextOverflow.ellipsis, style: cellTextStyle),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                ],
+                ),
               ),
             );
-          }, childCount: widget.apps.length),
+          }, childCount: apps.length),
         ),
       ],
-    );
-  }
-}
-
-class _Cell extends StatelessWidget {
-  const _Cell({required this.index, required this.onHover, required this.onTap, required this.child});
-
-  final int index;
-  final void Function(int index, bool hovering) onHover;
-  final void Function(int index) onTap;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Hover(
-      onChange: (hovering) => onHover(index, hovering),
-      child: GestureDetector(onTap: () => onTap(index), child: child),
     );
   }
 }

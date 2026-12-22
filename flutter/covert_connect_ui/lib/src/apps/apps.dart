@@ -6,6 +6,7 @@ import 'package:covert_connect/di.dart';
 import 'package:covert_connect/src/apps/add_app.dart';
 import 'package:covert_connect/src/apps/apps_android.dart';
 import 'package:covert_connect/src/apps/processes.dart';
+import 'package:covert_connect/src/apps/widgets/app_icon.dart';
 import 'package:covert_connect/src/rust/api/desktop_apps.dart';
 import 'package:covert_connect/src/services/apps_info.dart';
 import 'package:covert_connect/src/utils/image_utils.dart';
@@ -295,21 +296,7 @@ class _AppsPageState extends State<AppsPage> {
                   if (info.icon != null) {
                     return Row(
                       children: [
-                        Padding(
-                          padding: EdgeInsets.only(top: 1),
-                          child: Platform.isMacOS
-                              ? SizedBox.square(
-                                  dimension: 18,
-                                  child: OverflowBox(
-                                    minWidth: 22,
-                                    maxWidth: 22,
-                                    minHeight: 22,
-                                    maxHeight: 22,
-                                    child: Image.memory(info.icon!),
-                                  ),
-                                )
-                              : Image.memory(info.icon!, width: isDesktop ? 18 : 25),
-                        ),
+                        Padding(padding: EdgeInsets.only(top: 1), child: AppIcon(info.icon!)),
                         SizedBox(width: 6),
                         Expanded(child: nameWidget),
                       ],

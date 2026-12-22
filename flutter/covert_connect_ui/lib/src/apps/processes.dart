@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:collection/collection.dart';
 import 'package:covert_connect/src/apps/widgets/app_list.dart';
 import 'package:covert_connect/src/rust/api/desktop_apps.dart';
 import 'package:covert_connect/src/widgets/app_icon_button.dart';
@@ -16,10 +17,16 @@ class ProcessPage extends StatefulWidget {
 
 class _ProcessPageState extends State<ProcessPage> {
   List<RunningProcess> _apps = [];
+  List<RunningProcess> _userApps = [];
+  List<RunningProcess> get _visibleApps => _showSystem ? _apps : _userApps;
   List<RunningProcess> _filtered = [];
+  final _appsDesktop = <String, DesktopAppInfo>{};
+  bool _loadingInfo = false;
 
   final TextEditingController _inputController = TextEditingController();
   String get _inputValue => _inputController.text;
+
+  bool _showSystem = false;
 
   Future<List<RunningProcess>> _getLinuxProcesses() async {
     final List<RunningProcess> results = [];
@@ -49,12 +56,39 @@ class _ProcessPageState extends State<ProcessPage> {
       if (!mounted) return;
       final seenPaths = <String>{};
       _apps = processes.where((app) => seenPaths.add(app.path)).toList();
+      _userApps = _apps.where((app) => !_isSystemProcess(app.path)).toList();
     } catch (e) {
       if (mounted) Toast.error(context, caption: 'Could not list processes', text: e.toString());
       return;
     }
     _filterApps(_inputValue);
     _updateIfMounted();
+    await _loadAppInfo();
+  }
+
+  Future<void> _loadAppInfo() async {
+    if (_loadingInfo || (!Platform.isWindows && !Platform.isMacOS)) return;
+
+    _loadingInfo = true;
+    try {
+      final apps = _visibleApps;
+      final pending = apps.where((app) => !_appsDesktop.containsKey(app.path)).toList();
+      for (final batch in pending.slices(16)) {
+        await Future.wait(
+          batch.map((app) async {
+            try {
+              _appsDesktop[app.path] = await getDesktopAppInfo(path: app.path);
+            } catch (_) {
+              // The desktop app info could not be retrieved. Continue without it.
+            }
+          }),
+        );
+        _filterApps(_inputValue);
+        _updateIfMounted();
+      }
+    } finally {
+      _loadingInfo = false;
+    }
   }
 
   void _inputChanged(String inputValue) {
@@ -62,14 +96,25 @@ class _ProcessPageState extends State<ProcessPage> {
     _updateIfMounted();
   }
 
+  static final _windowsDir = (Platform.environment['SystemRoot'] ?? r'C:\Windows').toLowerCase() + r'\';
+
+  bool _isSystemProcess(String path) {
+    if (Platform.isWindows) return path.toLowerCase().startsWith(_windowsDir);
+    const dirs = ['/System/Library/', '/usr/libexec/', '/usr/lib/', '/lib/', '/usr/sbin/', '/sbin/'];
+    return dirs.any(path.startsWith);
+  }
+
   void _filterApps(String value) {
     if (value.isNotEmpty) {
       final lowerValue = value.toLowerCase();
-      _filtered = _apps
-          .where((d) => d.path.toLowerCase().contains(lowerValue) || d.pid.toString().contains(value))
-          .toList();
+      _filtered = _visibleApps.where((app) {
+        final name = _appsDesktop[app.path]?.displayName;
+        return (name?.toLowerCase().contains(lowerValue) ?? false) ||
+            app.path.toLowerCase().contains(lowerValue) ||
+            app.pid.toString().contains(value);
+      }).toList();
     } else {
-      _filtered = _apps;
+      _filtered = _visibleApps;
     }
   }
 
@@ -103,25 +148,42 @@ class _ProcessPageState extends State<ProcessPage> {
           children: [
             Padding(
               padding: EdgeInsets.symmetric(vertical: 4),
-              child: Input(
-                hint: "Type a name or PID to filter processes",
-                keyboardType: TextInputType.text,
-                controller: _inputController,
-                onChanged: _inputChanged,
-                icon: _inputValue.isNotEmpty
-                    ? AppIconButton(
-                        asset: "assets/icons/delete.svg",
-                        assetColor: Colors.redAccent,
-                        onPressed: () => setState(() {
-                          _inputController.clear();
-                          _filterApps("");
-                        }),
-                      )
-                    : null,
+              child: Row(
+                spacing: 8,
+                children: [
+                  Expanded(
+                    child: Input(
+                      hint: "Type a name or PID to filter processes",
+                      keyboardType: TextInputType.text,
+                      controller: _inputController,
+                      onChanged: _inputChanged,
+                      icon: _inputValue.isNotEmpty
+                          ? AppIconButton(
+                              asset: "assets/icons/delete.svg",
+                              assetColor: Colors.redAccent,
+                              onPressed: () => setState(() {
+                                _inputController.clear();
+                                _filterApps("");
+                              }),
+                            )
+                          : null,
+                    ),
+                  ),
+                  AppIconButton(
+                    asset: _showSystem ? "assets/icons/sys-proc-shown.svg" : "assets/icons/sys-proc-hidden.svg",
+                    onPressed: () => setState(() {
+                      if (_loadingInfo) return;
+                      
+                      _showSystem = !_showSystem;
+                      _filterApps(_inputValue);
+                      _loadAppInfo();
+                    }),
+                  ),
+                ],
               ),
             ),
             Flexible(
-              child: AppList(apps: _filtered, onSelect: _selectApp),
+              child: AppList(apps: _filtered, appsDesktop: _appsDesktop, onSelect: _selectApp),
             ),
           ],
         ),

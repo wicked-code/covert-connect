@@ -20,8 +20,18 @@ class _AndroidAppsPageState extends State<AppsAndroidPage> {
   final TextEditingController _inputController = TextEditingController();
   String get _inputValue => _inputController.text;
 
+  bool _showSystem = false;
+  bool _loading = false;
+
   Future<void> _loadProcesses() async {
-    _apps = await InstalledApps.getInstalledApps(withIcon: false, excludeSystemApps: false);
+    if (_loading) return;
+
+    _loading = true;
+    try {
+      _apps = await InstalledApps.getInstalledApps(withIcon: false, excludeSystemApps: !_showSystem);
+    } finally {
+      _loading = false;
+    }
     _filterApps(_inputValue);
     _updateIfMounted();
   }
@@ -35,11 +45,7 @@ class _AndroidAppsPageState extends State<AppsAndroidPage> {
     if (value.isNotEmpty) {
       final lowerValue = value.toLowerCase();
       _filtered = _apps
-          .where(
-            (a) =>
-                a.name.toLowerCase().contains(lowerValue) ||
-                a.packageName.toLowerCase().contains(lowerValue),
-          )
+          .where((a) => a.name.toLowerCase().contains(lowerValue) || a.packageName.toLowerCase().contains(lowerValue))
           .toList();
     } else {
       _filtered = _apps;
@@ -91,21 +97,37 @@ class _AndroidAppsPageState extends State<AppsAndroidPage> {
             children: [
               Padding(
                 padding: EdgeInsets.symmetric(vertical: 4),
-                child: Input(
-                  hint: "Type a name to filter apps",
-                  keyboardType: TextInputType.text,
-                  controller: _inputController,
-                  onChanged: _inputChanged,
-                  icon: _inputValue.isNotEmpty
-                      ? AppIconButton(
-                          asset: "assets/icons/delete.svg",
-                          assetColor: Colors.redAccent,
-                          onPressed: () => setState(() {
-                            _inputController.clear();
-                            _filterApps("");
-                          }),
-                        )
-                      : null,
+                child: Row(
+                  spacing: 8,
+                  children: [
+                    Expanded(
+                      child: Input(
+                        hint: "Type a name to filter apps",
+                        keyboardType: TextInputType.text,
+                        controller: _inputController,
+                        onChanged: _inputChanged,
+                        icon: _inputValue.isNotEmpty
+                            ? AppIconButton(
+                                asset: "assets/icons/delete.svg",
+                                assetColor: Colors.redAccent,
+                                onPressed: () => setState(() {
+                                  _inputController.clear();
+                                  _filterApps("");
+                                }),
+                              )
+                            : null,
+                      ),
+                    ),
+                    AppIconButton(
+                      asset: _showSystem ? "assets/icons/sys-proc-shown.svg" : "assets/icons/sys-proc-hidden.svg",
+                      onPressed: () => setState(() {
+                        if (_loading) return;
+
+                        _showSystem = !_showSystem;
+                        _loadProcesses();
+                      }),
+                    ),
+                  ],
                 ),
               ),
               Flexible(
